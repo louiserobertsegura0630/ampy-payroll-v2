@@ -213,7 +213,23 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .cal .c.pend { background: var(--orange-soft); color: var(--orange-ink); font-style: italic; }
 .cal .c.blank { background: transparent; }
 .cal .c.today { outline: 2px solid var(--orange); }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Motion: tiles, cards and rows rise in; the line draws itself; the donut fills; numbers count up (JS). */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+.wrap > *, .kpi .tile, .two-col > .card, .grid > .card { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.table tbody tr, .rows .row, .day { animation: rise .4s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(120ms + var(--i, 0) * 55ms); }
+.table tbody tr { transition: background .15s; }
+.table tbody tr:hover { background: var(--soft); }
+.chart .line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s ease-out .2s forwards; }
+@keyframes fadeArea { from { opacity: 0; } to { opacity: .12; } }
+.chart .area { animation: fadeArea 1s ease-out .9s both; }
+.chart .pt { transform-box: fill-box; transform-origin: center; animation: pop .35s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(.3s + var(--i, 0) * .17s); }
+.donut circle { transition: stroke-dasharray .9s cubic-bezier(.2,.7,.2,1), stroke-dashoffset .9s cubic-bezier(.2,.7,.2,1); }
+.donut .mid { animation: rise .6s ease-out .4s both; }
+.ring .fill { transition: stroke-dasharray 1s cubic-bezier(.2,.7,.2,1); }
+.banner { animation: rise .5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; } .chart .line { stroke-dashoffset: 0; } }
 
 @media (max-width: 720px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -382,7 +398,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       <div class="two-col">
         <section class="card"><h2>Pay History · before tax</h2>
           <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your weekly pay, last 5 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(1)}k</text>`).join("")}${hist.map((a, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`).join("")}</g>
-            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" pathLength="1" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
             ${pts.map((q, i) => `<circle class="pt ${hist[i].now ? "on" : ""}" cx="${q[0]}" cy="${q[1]}" r="4"/>`).join("")}${pts.map((q, i) => `<rect class="hit" data-i="${i}" x="${q[0] - (W - L - R) / (hist.length - 1) / 2}" y="0" width="${(W - L - R) / (hist.length - 1)}" height="${H}"/>`).join("")}</svg><div class="tip" id="tip" hidden></div></div></section>
         <section class="card"><h2>Where My Pay Comes From</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Your pay by type">${segs}<text class="mid" x="60" y="66" text-anchor="middle" style="font-size:15px">${money(sumParts).replace(/\.\d+$/, "")}</text></svg><div class="legend">${parts.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${money(c)}</b></span>`).join("")}</div></div></section>
       </div>
@@ -531,17 +547,20 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- office: Dashboard (the template's "Payrolls" page) ----------
-  const HISTORY = [{ w: "22 Oct", t: 9820.4 }, { w: "29 Oct", t: 10110.0 }, { w: "5 Nov", t: 9655.2 }, { w: "12 Nov", t: 10559.0 }, { w: "19 Nov", t: 9988.7 }, { w: "26 Nov", t: 10240.3 }];
+  const HISTORY = [{ w: "10 Sep", t: 9310.5 }, { w: "17 Sep", t: 9602.0 }, { w: "24 Sep", t: 9875.4 }, { w: "1 Oct", t: 9420.8 }, { w: "8 Oct", t: 9960.1 }, { w: "15 Oct", t: 10188.6 }, { w: "22 Oct", t: 9820.4 }, { w: "29 Oct", t: 10110.0 }, { w: "5 Nov", t: 9655.2 }, { w: "12 Nov", t: 10559.0 }, { w: "19 Nov", t: 9988.7 }, { w: "26 Nov", t: 10240.3 }];
+  const TEAM = { wren: "Electrical", jo: "Electrical", sam: "HVAC", alex: "Office", tilly: "Electrical" };
+  const F = { team: "All teams", who: "Everyone", range: 7 }; // office dashboard filters (kept while the page is open)
   const pct = (now, before) => { const d = ((now - before) / before) * 100; return `<b class="${d < 0 ? "down" : ""}">${d >= 0 ? "+" : ""}${d.toFixed(1)}%</b> since last week`; };
   function pageDash() {
-    const rows = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const rows = PEOPLE.filter((p) => (F.team === "All teams" || TEAM[p.id] === F.team) && (F.who === "Everyone" || p.name === F.who)).map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const share = rows.length / PEOPLE.length || 1;
     const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
     const waiting = counts().signed + counts().fixes;
-    const last = HISTORY[HISTORY.length - 1].t;
+    const last = HISTORY[HISTORY.length - 1].t * share;
     const types = [["Tradespeople", rows.filter((r) => /Electrician|Technician/.test(r.p.role)).length, "seg1", "var(--chart-1)"], ["Apprentices", rows.filter((r) => /Apprentice/.test(r.p.role)).length, "seg2", "var(--chart-2)"], ["Office", rows.filter((r) => /office/i.test(r.p.role)).length, "seg3", "var(--chart-3)"]];
-    const n = rows.length; let off = 0;
+    const n = rows.length || 1; let off = 0;
     const segs = types.map(([k, c, cls]) => { const len = (c / n) * 100; const o = off; off += len; return `<circle class="${cls}" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="${Math.max(0, len - 1.5)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"></circle>`; }).join("");
-    const all = [...HISTORY, { w: "3 Dec", t: tot, now: true }];
+    const all = [...HISTORY.slice(-(F.range - 1)).map((h) => ({ w: h.w, t: h.t * share })), { w: "3 Dec", t: tot, now: true }];
     const W = 600, H = 220, L = 44, R = 12, T = 16, B = 30, min = Math.floor(Math.min(...all.map((a) => a.t)) / 500) * 500 - 500, max = Math.ceil(Math.max(...all.map((a) => a.t)) / 500) * 500 + 500;
     const x = (i) => L + (i * (W - L - R)) / (all.length - 1), y = (v) => T + ((max - v) * (H - T - B)) / (max - min);
     const ticks = []; for (let v = min; v <= max; v += 1000) ticks.push(v);
@@ -550,17 +569,20 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
       <div class="banner"><div><b>Welcome back! Let's make payroll.</b><div class="mute">${waiting ? waiting + " things need you before " + WEEK.payDay : "Everything's ready for " + WEEK.payDay}.</div></div><div class="btns"><button type="button" class="btn small" data-go="xero">${I.out} Export for Xero</button><button type="button" class="btn small" data-go="payrun">${I.check} Open pay run</button></div></div>
       <div class="kpi"><div class="tile"><span class="k">Pay this week</span><b class="stat num">${money(tot)}</b><span class="delta">${pct(tot, last)}</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b><span class="delta">${pct(sup, last * 0.12)}</span></div><div class="tile"><span class="k">Waiting on</span><b class="stat num">${waiting}</b><span class="delta">${counts().signed} sign-offs · ${counts().fixes} fixes & flags</span></div><div class="tile"><span class="k">Pay runs this year</span><b class="stat num">${HISTORY.length + 17}</b><span class="delta">next: ${WEEK.payDay}</span></div></div>
-      <div class="filters"><input type="date" value="2026-12-03" aria-label="Pay day"><select aria-label="Pay type"><option>All pay types</option><option>Wages</option><option>Bonuses</option><option>Money back</option></select><select aria-label="Team"><option>All teams</option><option>Electrical</option><option>HVAC</option><option>Office</option></select><select aria-label="Person"><option>Everyone</option>${PEOPLE.map((p) => `<option>${p.name}</option>`).join("")}</select><span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="xero">Send to Xero →</button></div>
+      <div class="filters"><input type="date" value="2026-12-03" aria-label="Pay day"><select aria-label="Pay type"><option>All pay types</option><option>Wages</option><option>Bonuses</option><option>Money back</option></select><select id="f-team" aria-label="Team">${["All teams", "Electrical", "HVAC", "Office"].map((t) => `<option ${t === F.team ? "selected" : ""}>${t}</option>`).join("")}</select><select id="f-who" aria-label="Person">${["Everyone", ...PEOPLE.map((p) => p.name)].map((t) => `<option ${t === F.who ? "selected" : ""}>${t}</option>`).join("")}</select>${rows.length !== PEOPLE.length ? `<span class="pill orange">${rows.length} of ${PEOPLE.length} people</span>` : ""}<span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="xero">Send to Xero →</button></div>
       <div class="two-col">
-        <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Pay History · weekly total before tax</h2><select class="filters" style="font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)" aria-label="Range"><option>Last 7 weeks</option><option>Last 13 weeks</option><option>This year</option></select></div>
-          <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly pay total, last 7 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(0)}k</text>`).join("")}${all.map((a, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`).join("")}</g>
-            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+        <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Pay History · weekly total before tax</h2><select id="f-range" style="font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)" aria-label="Range">${[[7, "Last 7 weeks"], [13, "Last 13 weeks"]].map(([n, t]) => `<option value="${n}" ${n === F.range ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly pay total, last 7 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(0)}k</text>`).join("")}${all.map((a, i) => (all.length > 8 && i % 2 === all.length % 2 && !a.now ? "" : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`)).join("")}</g>
+            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" pathLength="1" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
             ${pts.map((p, i) => `<circle class="pt ${all[i].now ? "on" : ""}" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join("")}${pts.map((p, i) => `<rect class="hit" data-i="${i}" x="${p[0] - (W - L - R) / (all.length - 1) / 2}" y="0" width="${(W - L - R) / (all.length - 1)}" height="${H}"/>`).join("")}</svg><div class="tip" id="tip" hidden></div></div></section>
-        <section class="card"><h2>Staff Type</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Staff by type">${segs}<text class="mid" x="60" y="68" text-anchor="middle">${n}</text></svg><div class="legend">${types.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${c} · ${Math.round((c / n) * 100)}%</b></span>`).join("")}</div></div></section>
+        <section class="card"><h2>Staff Type</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Staff by type">${segs}<text class="mid" x="60" y="68" text-anchor="middle">${rows.length}</text></svg><div class="legend">${types.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${c} · ${Math.round((c / n) * 100)}%</b></span>`).join("")}</div></div></section>
       </div>
       <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Staff List</h2><button type="button" class="btn small" data-go="payrun">See all</button></div>
         <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Role</th><th class="r">Hours</th><th class="r">Overtime</th><th class="r">Pay</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b></td><td>${r.p.role}</td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${r.w.ot1 + r.w.ot2 ? h1(r.w.ot1 + r.w.ot2) : "—"}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td><td><button type="button" class="act" data-slip="${r.p.id}">Open payslip</button></td></tr>`).join("")}</tbody></table></div></section>
     </div>`);
+    v.querySelector("#f-team").onchange = (e) => { F.team = e.target.value; F.who = "Everyone"; render(); };
+    v.querySelector("#f-who").onchange = (e) => { F.who = e.target.value; render(); };
+    v.querySelector("#f-range").onchange = (e) => { F.range = Number(e.target.value); render(); };
     const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
     v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = all[i]; const show = () => { const box = svg.getBoundingClientRect(); const px = (pts[i][0] / W) * box.width, py = (pts[i][1] / H) * box.height; tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = px + "px"; tip.style.top = py + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
     svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
@@ -680,9 +702,27 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     view.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
     const sel = view.querySelector("#me"); if (sel) sel.onchange = () => { S.me = sel.value; save(); render(); };
     applyTheme();
+    animate(view);
     view.appendChild(el(`<p class="note">Prototype with made-up people and pay. Nothing here is connected to Xero, ServiceTitan or the bank. Your taps are remembered only in this browser. <button type="button" class="btn small" id="reset">Start again</button></p>`));
     view.querySelector("#reset").onclick = () => { S = def(); save(); location.hash = ""; render(); };
     window.scrollTo({ top: 0 });
+  }
+  // ---------- motion ----------
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function animate(view) {
+    view.querySelectorAll(".wrap > *, .kpi .tile, .two-col > .card, .grid > .card").forEach((n, i) => n.style.setProperty("--i", i % 12));
+    view.querySelectorAll("tbody, .rows").forEach((g) => [...g.children].forEach((n, i) => n.style.setProperty("--i", i)));
+    view.querySelectorAll(".chart .pt").forEach((n, i) => n.style.setProperty("--i", i));
+    // numbers count up from 0 (the final text is already in the element; we animate towards it)
+    view.querySelectorAll(".stat, .hero, .row b.v, .ring .stat").forEach((n) => {
+      const txt = n.textContent.trim(); const m = /^(\$?)([\d,]+)(\.\d+)?( h)?$/.exec(txt); if (!m || reduce) return;
+      const target = Number(m[2].replace(/,/g, "") + (m[3] || "")); const dec = m[3] ? m[3].length - 1 : 0; const t0 = performance.now(), dur = 900;
+      const fmt = (v) => m[1] + v.toLocaleString("en-AU", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (m[4] || "");
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); n.textContent = fmt(target * e); if (k < 1) requestAnimationFrame(step); else n.textContent = txt; };
+      n.textContent = fmt(0); requestAnimationFrame(step);
+    });
+    // donut and ring grow from empty
+    view.querySelectorAll(".donut circle, .ring .fill").forEach((c) => { const want = c.getAttribute("stroke-dasharray"); if (!want) return; c.setAttribute("stroke-dasharray", "0 100"); requestAnimationFrame(() => requestAnimationFrame(() => c.setAttribute("stroke-dasharray", want))); });
   }
   window.addEventListener("hashchange", render);
   render();
