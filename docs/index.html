@@ -23,6 +23,7 @@
   --r: 20px; --r-sm: 12px; --gap: 16px; --pad: 20px;
   --t-xs: 12px; --t-sm: 13px; --t-md: 15px; --t-lg: 18px; --t-stat: 26px; --t-hero: clamp(34px, 5vw, 52px);
   --tabbar: 60px;
+  --chart-1: #ff5e1e; --chart-2: #3b6fc4; --chart-3: #b03c05; --side-bg: #ffffff; --side-ink: #0b1220;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --orange-soft: rgba(255, 94, 30, .18); --orange-ink: #ffa47f;
@@ -30,6 +31,7 @@
   --bg: #2b2b30; --card: #37373d; --soft: #323237; --line: #4a4a52;
   --ink: #f4f4f6; --mute: #b6b6bd;
   --good: #7fd49a; --good-soft: #1f3a2a; --bad: #ff9a8f; --bad-soft: #4a2320;
+  --chart-1: #ff5e1e; --chart-2: #5b8ddb; --chart-3: #d4490f; --side-bg: #2f2f34; --side-ink: #f4f4f6;
   color-scheme: dark;
 } }
 :root[data-theme="dark"] {
@@ -38,6 +40,7 @@
   --bg: #2b2b30; --card: #37373d; --soft: #323237; --line: #4a4a52;
   --ink: #f4f4f6; --mute: #b6b6bd;
   --good: #7fd49a; --good-soft: #1f3a2a; --bad: #ff9a8f; --bad-soft: #4a2320;
+  --chart-1: #ff5e1e; --chart-2: #5b8ddb; --chart-3: #d4490f; --side-bg: #2f2f34; --side-ink: #f4f4f6;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -53,23 +56,23 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .xs { font-size: var(--t-xs); }
 .num { font-variant-numeric: tabular-nums; }
 
-.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100%; }
-.side { background: var(--blue-ink); color: #fff; padding-block: 20px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
-:root[data-theme="dark"] .side { background: #1b2a44; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .side { background: #1b2a44; } }
-.brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; font-family: var(--font-display); font-weight: 800; font-size: 17px; }
-.brand i { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(var(--orange) 0 50%, #fff 50% 100%); display: inline-block; }
-.brand small { display: block; font-weight: 600; font-size: 11px; opacity: .75; letter-spacing: .04em; text-transform: uppercase; }
-.nav button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: #fff; text-align: left; font-weight: 600; font-size: 14px; }
-.nav button[aria-current="page"] { background: rgba(255, 255, 255, .16); }
-.nav button:hover { background: rgba(255, 255, 255, .1); }
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100%; }
+.side { background: var(--side-bg); color: var(--side-ink); border-right: 1px solid var(--line); padding-block: 18px 24px; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: 14px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-family: var(--font-display); font-weight: 800; font-size: 18px; color: var(--orange); }
+.brand i { width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--orange) 0 50%, var(--blue) 50% 100%); display: inline-block; }
+.brand small { display: block; font-weight: 600; font-size: 10.5px; color: var(--mute); letter-spacing: .06em; text-transform: uppercase; }
+.nav button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; background: transparent; color: var(--side-ink); text-align: left; font-weight: 600; font-size: 13.5px; }
+.nav button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--mute); flex: none; }
+.nav button[aria-current="page"] { background: var(--orange-soft); color: var(--orange-ink); border-left-color: var(--orange); }
+.nav button[aria-current="page"] svg { color: var(--orange-ink); }
+.nav button:hover { background: var(--soft); }
 .nav .count { margin-left: auto; background: var(--orange); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
-.side .sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; padding: 14px 12px 4px; font-weight: 700; }
-.side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
-.seg { display: inline-flex; background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px; }
-.seg button { border: 0; background: transparent; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
-.seg button[aria-pressed="true"] { background: #fff; color: var(--blue-ink); }
-
+.side .sec { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: 14px 12px 4px; font-weight: 700; }
+.side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.logout { color: var(--bad) !important; }
 .main { min-width: 0; padding-block: 20px calc(var(--tabbar) + 24px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
@@ -81,6 +84,55 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .pill.orange { background: var(--orange-soft); color: var(--orange-ink); }
 .note { border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 10px 14px; font-size: var(--t-sm); color: var(--mute); }
 
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.bar .search { display: flex; align-items: center; gap: 8px; background: var(--soft); border-radius: 999px; padding: 8px 14px; color: var(--mute); font-size: 13px; min-width: 0; }
+.bar .search svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.bar .search input { border: 0; background: transparent; font: inherit; color: var(--ink); min-width: 0; width: 160px; }
+.bar .right { display: flex; align-items: center; gap: 10px; }
+.bar .icon { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; color: var(--mute); position: relative; }
+.bar .icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bar .icon .dot { position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
+.crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.crumb .path { color: var(--mute); font-size: var(--t-sm); }
+.crumb .path b { color: var(--orange-ink); font-weight: 600; }
+.crumb .date { margin-left: auto; color: var(--blue-ink); font-size: var(--t-sm); font-weight: 600; }
+.banner { background: linear-gradient(100deg, var(--blue-ink), var(--blue)); color: #fff; border-radius: var(--r-sm); padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.banner b { font-family: var(--font-display); font-size: var(--t-md); }
+.banner .mute { color: rgba(255, 255, 255, .8); }
+.banner .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.banner .btn { background: #fff; color: var(--blue-ink); }
+.kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.kpi .tile { gap: 8px; }
+.kpi .k::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--orange); margin-right: 8px; vertical-align: 1px; }
+.kpi .delta { font-size: var(--t-xs); color: var(--mute); }
+.kpi .delta b { color: var(--good); font-weight: 700; }
+.kpi .delta b.down { color: var(--bad); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.filters select, .filters input { font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); min-width: 0; }
+.filters .spacer { flex: 1; }
+.two-col { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+.chart { position: relative; width: 100%; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid line { stroke: var(--line); stroke-width: 1; }
+.chart .axis text { fill: var(--mute); font-size: 11px; font-family: var(--font-body); }
+.chart .line { fill: none; stroke: var(--chart-2); stroke-width: 2; stroke-linejoin: round; }
+.chart .area { fill: var(--chart-2); opacity: .12; }
+.chart .pt { fill: var(--card); stroke: var(--chart-2); stroke-width: 2; }
+.chart .pt.on { stroke: var(--orange); r: 6; }
+.chart .cross { stroke: var(--orange); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .hit { fill: transparent; }
+.tip { position: absolute; transform: translate(-50%, -110%); background: var(--ink); color: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.tip b { font-weight: 800; }
+.donut { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.donut svg { width: 150px; height: 150px; }
+.donut .seg1 { stroke: var(--chart-1); } .donut .seg2 { stroke: var(--chart-2); } .donut .seg3 { stroke: var(--chart-3); }
+.donut circle { fill: none; stroke-width: 22; }
+.donut .mid { font-family: var(--font-display); font-weight: 800; font-size: 26px; fill: var(--ink); }
+.legend { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-sm); }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend b { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .act { color: var(--blue-ink); font-weight: 700; font-size: var(--t-xs); background: var(--blue-soft); border: 0; border-radius: 8px; padding: 5px 9px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--pad); min-width: 0; }
 .card h2 { color: var(--blue-ink); font-size: var(--t-md); font-weight: 800; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); grid-template-areas: "hours pay" "sign list"; gap: var(--gap); }
@@ -169,8 +221,15 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--blue-ink); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .tabbar button { border: 0; background: transparent; color: #fff; padding: 10px 4px 8px; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; border-top: 3px solid transparent; }
   .tabbar button[aria-current="page"] { border-top-color: var(--orange); }
+  .tabbar { background: var(--side-bg); border-top: 1px solid var(--line); }
+  .tabbar button { color: var(--mute); }
+  .tabbar button[aria-current="page"] { color: var(--orange-ink); }
   .tabbar button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "pay pay" "hours sign" "list list"; }
+  .kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two-col { grid-template-columns: minmax(0, 1fr); }
+  .bar .search { display: none; }
+  .crumb .date { margin-left: 0; }
   .g-pay { grid-template-columns: minmax(0, 1fr); }
   .curve { border-radius: 0 0 var(--r) var(--r); }
   .g-sign .actions { flex-direction: column; align-items: stretch; }
@@ -179,10 +238,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   .main { padding-top: 12px; }
   .mobile-top { display: flex; }
 }
-.mobile-top { display: none; align-items: center; justify-content: space-between; gap: 10px; }
-.mobile-top .seg { background: var(--soft); }
-.mobile-top .seg button { color: var(--ink); }
-.mobile-top .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.mobile-top { display: none; align-items: center; justify-content: flex-end; gap: 10px; }
 </style>
 
 <div class="app" id="app">
@@ -190,8 +246,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     <div class="brand"><i aria-hidden="true"></i><span>Ampy Payroll<small>v2 prototype</small></span></div>
     <nav class="nav" id="nav" aria-label="Pages"></nav>
     <div class="foot">
-      <div class="seg" role="group" aria-label="Side"><button type="button" data-side="staff">Staff</button><button type="button" data-side="office">Office</button></div>
       <div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div>
+      <nav class="nav"><button type="button" class="logout" data-logout><span>Log out</span></button></nav>
     </div>
   </aside>
   <main class="main"><div class="wrap" id="view"></div></main>
@@ -269,10 +325,15 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5a5 5 0 0 1 6 5"/></svg>',
     list: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
     out: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+    grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+    mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    cog: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   };
   const PAGES = {
     staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
-    office: [["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people], ["fixes", "Fixes & Flags", I.alert], ["xero", "Xero", I.out]],
+    office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out]],
   };
   const counts = () => ({ fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
 
@@ -424,6 +485,44 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     return [v];
   }
 
+  // ---------- office: Dashboard (the template's "Payrolls" page) ----------
+  const HISTORY = [{ w: "22 Oct", t: 9820.4 }, { w: "29 Oct", t: 10110.0 }, { w: "5 Nov", t: 9655.2 }, { w: "12 Nov", t: 10559.0 }, { w: "19 Nov", t: 9988.7 }, { w: "26 Nov", t: 10240.3 }];
+  const pct = (now, before) => { const d = ((now - before) / before) * 100; return `<b class="${d < 0 ? "down" : ""}">${d >= 0 ? "+" : ""}${d.toFixed(1)}%</b> since last week`; };
+  function pageDash() {
+    const rows = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
+    const waiting = counts().signed + counts().fixes;
+    const last = HISTORY[HISTORY.length - 1].t;
+    const types = [["Tradespeople", rows.filter((r) => /Electrician|Technician/.test(r.p.role)).length, "seg1", "var(--chart-1)"], ["Apprentices", rows.filter((r) => /Apprentice/.test(r.p.role)).length, "seg2", "var(--chart-2)"], ["Office", rows.filter((r) => /office/i.test(r.p.role)).length, "seg3", "var(--chart-3)"]];
+    const n = rows.length; let off = 0;
+    const segs = types.map(([k, c, cls]) => { const len = (c / n) * 100; const o = off; off += len; return `<circle class="${cls}" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="${Math.max(0, len - 1.5)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"></circle>`; }).join("");
+    const all = [...HISTORY, { w: "3 Dec", t: tot, now: true }];
+    const W = 600, H = 220, L = 44, R = 12, T = 16, B = 30, min = Math.floor(Math.min(...all.map((a) => a.t)) / 500) * 500 - 500, max = Math.ceil(Math.max(...all.map((a) => a.t)) / 500) * 500 + 500;
+    const x = (i) => L + (i * (W - L - R)) / (all.length - 1), y = (v) => T + ((max - v) * (H - T - B)) / (max - min);
+    const ticks = []; for (let v = min; v <= max; v += 1000) ticks.push(v);
+    const pts = all.map((a, i) => [x(i), y(a.t)]);
+    const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <div class="banner"><div><b>Welcome back! Let's make payroll.</b><div class="mute">${waiting ? waiting + " things need you before " + WEEK.payDay : "Everything's ready for " + WEEK.payDay}.</div></div><div class="btns"><button type="button" class="btn small" data-go="xero">${I.out} Export for Xero</button><button type="button" class="btn small" data-go="payrun">${I.check} Open pay run</button></div></div>
+      <div class="kpi"><div class="tile"><span class="k">Pay this week</span><b class="stat num">${money(tot)}</b><span class="delta">${pct(tot, last)}</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b><span class="delta">${pct(sup, last * 0.12)}</span></div><div class="tile"><span class="k">Waiting on</span><b class="stat num">${waiting}</b><span class="delta">${counts().signed} sign-offs · ${counts().fixes} fixes & flags</span></div><div class="tile"><span class="k">Pay runs this year</span><b class="stat num">${HISTORY.length + 17}</b><span class="delta">next: ${WEEK.payDay}</span></div></div>
+      <div class="filters"><input type="date" value="2026-12-03" aria-label="Pay day"><select aria-label="Pay type"><option>All pay types</option><option>Wages</option><option>Bonuses</option><option>Money back</option></select><select aria-label="Team"><option>All teams</option><option>Electrical</option><option>HVAC</option><option>Office</option></select><select aria-label="Person"><option>Everyone</option>${PEOPLE.map((p) => `<option>${p.name}</option>`).join("")}</select><span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="xero">Send to Xero →</button></div>
+      <div class="two-col">
+        <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Pay History · weekly total before tax</h2><select class="filters" style="font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)" aria-label="Range"><option>Last 7 weeks</option><option>Last 13 weeks</option><option>This year</option></select></div>
+          <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly pay total, last 7 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(0)}k</text>`).join("")}${all.map((a, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`).join("")}</g>
+            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+            ${pts.map((p, i) => `<circle class="pt ${all[i].now ? "on" : ""}" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join("")}${pts.map((p, i) => `<rect class="hit" data-i="${i}" x="${p[0] - (W - L - R) / (all.length - 1) / 2}" y="0" width="${(W - L - R) / (all.length - 1)}" height="${H}"/>`).join("")}</svg><div class="tip" id="tip" hidden></div></div></section>
+        <section class="card"><h2>Staff Type</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Staff by type">${segs}<text class="mid" x="60" y="68" text-anchor="middle">${n}</text></svg><div class="legend">${types.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${c} · ${Math.round((c / n) * 100)}%</b></span>`).join("")}</div></div></section>
+      </div>
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Staff List</h2><button type="button" class="btn small" data-go="payrun">See all</button></div>
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Role</th><th class="r">Hours</th><th class="r">Overtime</th><th class="r">Pay</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b></td><td>${r.p.role}</td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${r.w.ot1 + r.w.ot2 ? h1(r.w.ot1 + r.w.ot2) : "—"}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td><td><button type="button" class="act" data-slip="${r.p.id}">Open payslip</button></td></tr>`).join("")}</tbody></table></div></section>
+    </div>`);
+    const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
+    v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = all[i]; const show = () => { const box = svg.getBoundingClientRect(); const px = (pts[i][0] / W) * box.width, py = (pts[i][1] / H) * box.height; tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = px + "px"; tip.style.top = py + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
+    svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
+    v.querySelectorAll("[data-slip]").forEach((b) => (b.onclick = () => { const p = PEOPLE.find((x) => x.id === b.dataset.slip), w = week(p); sheet("Payslip · " + p.name, el(`<div class="lines"><div class="l"><span>Hours</span><b class="num">${h1(w.worked)}</b></div><div class="l"><span>Wages</span><b class="num">${money(w.wages)}</b></div><div class="l"><span>Bonuses + reviews</span><b class="num">${money(w.bonuses + w.reviews)}</b></div><div class="l"><b>Before tax</b><b class="num">${money(w.total)}</b></div><div class="l"><span>Tax (estimate)</span><b class="num">− ${money(w.tax)}</b></div><div class="l"><span>Super (on top)</span><b class="num">${money(w.sup)}</b></div><div class="l"><b>Into their bank</b><b class="num">${money(w.net)}</b></div></div>`)); }));
+    return [v];
+  }
+
   // ---------- office: Pay Run ----------
   function pagePayRun() {
     const rows = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
@@ -474,27 +573,37 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- shell ----------
-  const ROUTES = { home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: pageFixes, xero: pageXero };
-  const TITLES = { home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
-  function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "payrun" : "home"; }
+  const ROUTES = { dash: pageDash, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: pageFixes, xero: pageXero };
+  const TITLES = { dash: "Payroll", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
+  function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; }
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
-  function setSide(side) { S.side = side; save(); go(side === "office" ? "payrun" : "home"); }
+  function setSide(side) { S.side = side; save(); go(side === "office" ? "dash" : "home"); }
   function applyTheme() { const r = document.documentElement; if (S.theme) r.setAttribute("data-theme", S.theme); document.querySelectorAll("[data-theme-pick]").forEach((b) => b.setAttribute("aria-pressed", String((S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === b.dataset.themePick))); }
   function render() {
     const page = route(); if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
     const c = counts();
-    const navHtml = (list, withIcons) => list.map(([k, label, icon]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "signed" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
+    const navHtml = (list, withIcons, short = false) => list.map(([k, label, icon, sh]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${short && sh ? sh : label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "signed" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
     const nav = document.getElementById("nav");
-    nav.innerHTML = `<div class="sec">Staff</div>${navHtml(PAGES.staff, false)}<div class="sec">Office</div>${navHtml(PAGES.office, false)}`;
-    document.getElementById("tabbar").innerHTML = navHtml(PAGES[S.side], true);
+    nav.innerHTML = `<div class="sec">Office</div>${navHtml(PAGES.office, true)}<div class="sec">Staff</div>${navHtml(PAGES.staff, true)}<div class="sec">Support</div><button type="button" data-noop>${I.cog}<span>Settings</span></button>`;
+    nav.querySelector("[data-noop]").onclick = () => toast("Settings come later in the prototype");
+    document.querySelector("[data-logout]").onclick = () => toast("Pretend log out — this prototype has no login");
+    document.getElementById("tabbar").innerHTML = navHtml(PAGES[S.side], true, true);
     document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
     document.querySelectorAll("[data-side]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.side === S.side)); b.onclick = () => setSide(b.dataset.side); });
     document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
     const p = me();
     const view = document.getElementById("view"); view.innerHTML = "";
-    const top = el(`<div class="top"><div><h1>${TITLES[page]}</h1><span class="mute">${S.side === "staff" ? `${WEEK.start} – ${WEEK.end} · paid ${WEEK.payDay}` : `Pay run ${WEEK.payDay} · ${S.approved ? "approved" : "draft"}`}</span></div><div class="who">${S.side === "staff" ? `<label class="mute">Viewing <select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : ""}<span class="avatar" aria-hidden="true">${S.side === "staff" ? p.name.split(" ").map((s) => s[0]).join("") : "OF"}</span></div></div>`);
-    const mt = el(`<div class="mobile-top"><div class="seg" role="group" aria-label="Side"><button type="button" data-side="staff">Staff</button><button type="button" data-side="office">Office</button></div><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>`);
+    const TODAY = "Wednesday, 2 December 2026";
+    const crumbTitle = S.side === "office" ? "Payroll" : "My Pay";
+    const top = el(`<div style="display:flex;flex-direction:column;gap:14px">
+      <div class="bar"><label class="search">${I.search}<input type="search" placeholder="Search" aria-label="Search" id="q"></label>
+        <div class="right"><div class="seg" role="group" aria-label="Side"><button type="button" data-side="office">Admin Panel</button><button type="button" data-side="staff">User Panel</button></div><span class="icon" aria-hidden="true">${I.mail}</span><span class="icon" aria-hidden="true">${I.bell}${counts().fixes ? '<i class="dot"></i>' : ""}</span>
+          ${S.side === "staff" ? `<label class="mute" style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">OF</span><b style="font-size:14px">Office</b></span>`}</div></div>
+      <div class="crumb"><h1>${TITLES[page]}</h1><span class="path">${I.home.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2"')} Home › <b>${crumbTitle}</b>${TITLES[page] !== crumbTitle ? ` › <b>${TITLES[page]}</b>` : ""}</span><span class="date">${TODAY}</span></div></div>`);
+    top.querySelector("#q").onkeydown = (e) => { if (e.key === "Enter") toast("Search comes later in the prototype"); };
+    const mt = el(`<div class="mobile-top"><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>`);
     view.append(mt, top, ...ROUTES[page]());
+    view.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
     view.querySelectorAll("[data-side]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.side === S.side)); b.onclick = () => setSide(b.dataset.side); });
     view.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
     const sel = view.querySelector("#me"); if (sel) sel.onchange = () => { S.me = sel.value; save(); render(); };
