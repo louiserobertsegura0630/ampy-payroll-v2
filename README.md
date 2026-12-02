@@ -3,7 +3,7 @@
 A clickable prototype of the new payroll system, built from scratch by Louise.
 
 - **Made-up data only.** Every person, hour, dollar and receipt in here is invented. Nothing is connected to Xero, ServiceTitan, the bank or the Ampy Hub.
-- **One file.** `prototype/index.html` is the whole app. Open it in a browser, or open the private preview link.
+- **One file.** `prototype/index.html` is the whole app. Served by the backend (`npm start`) it shows **Live backend** and every tap goes through the API; opened on its own (GitHub Pages, the preview link) it shows **Built-in data** and runs on its own made-up figures.
 - **Two sides.** Staff (phone first): Home, Hours, Payslips, Receipts, Time Off, sign-off and flag. Office: Pay Run, Who's Signed, Fixes & Flags, Xero export.
 - **Pay rules are prototype rules**, not the real award rules. The real rules come later, with Ed's sign-off.
 

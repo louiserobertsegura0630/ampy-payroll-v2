@@ -8,11 +8,12 @@
 //   GET  /api/receipts[?person=]          POST /api/receipts/:person {shop,total,gst,jobNumber,paidWith}  POST /api/receipts/:id/decide {approve, reason}
 //   GET  /api/bonuses/:person             GET  /api/pay-run[?payDay=]  POST /api/pay-run/build  POST /api/pay-run/approve {reason}  POST /api/pay-run/xero-entered
 //   GET  /api/xero[?payDay=]  GET /api/xero.csv   GET /api/changed-after-payment   GET /api/payslips/:person   GET /api/messages[?person=]   GET /api/audit
+//   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 
-export function makeHandler(payroll, { prototypeDir = null, runScenarios = null } = {}) {
+export function makeHandler(payroll, { prototypeDir = null, runScenarios = null, reseed = null } = {}) {
   const P = payroll, st = payroll.store;
   const json = (res, status, body) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-user", "access-control-allow-methods": "GET, POST, OPTIONS" }); res.end(JSON.stringify(body)); };
   const body = (req) => new Promise((ok) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => { try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
@@ -46,7 +47,7 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null 
       if (r === "receipts" && b === "decide") return json(res, 200, P.decideReceipt(needUser(), a, B));
       if (r === "receipts" && a) return json(res, 200, P.submitReceipt(needUser(), a, B));
       if (r === "bonuses") { needUser(); P.mustBeSelfOrOffice(user, a); const bk = P.book(); const mine = (l) => l.personId === a; return json(res, 200, { due: bk.due.filter(mine), held: bk.held.filter(mine), missed: bk.missed.filter(mine) }); }
-      if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); return json(res, 200, P.buildRun(user, q.payDay)); }
+      if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); return json(res, 200, P.viewRun(user, q.payDay)); }
       if (r === "pay-run" && a === "build") return json(res, 200, P.buildRun(needUser(), B.payDay));
       if (r === "pay-run" && a === "approve") return json(res, 200, P.approveRun(needUser(), B.payDay ?? P.week().payDay, B));
       if (r === "pay-run" && a === "xero-entered") return json(res, 200, P.markXero(needUser(), B.payDay ?? P.week().payDay));
@@ -56,6 +57,7 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null 
       if (r === "payslips") return json(res, 200, P.payslips(needUser(), a));
       if (r === "messages") { needUser(); return json(res, 200, st.find("messages", (m) => user.isAdmin ? (!q.person || m.personId === q.person) : m.personId === user.id)); }
       if (r === "audit") { P.mustBeOffice(needUser()); return json(res, 200, st.all("audit").slice(-200)); }
+      if (r === "reset" && req.method === "POST") { P.mustBeOffice(needUser()); if (!reseed) return json(res, 501, { error: "No reseed wired" }); reseed(); return json(res, 200, { ok: true, note: "Throwaway data reset to the made-up company" }); }
       if (r === "test-run" && req.method === "POST") { P.mustBeOffice(needUser()); if (!runScenarios) return json(res, 501, { error: "No scenarios wired" }); return json(res, 200, await runScenarios()); }
       return json(res, 404, { error: "No such route" });
     } catch (e) { return json(res, e.status || 500, { error: e.message }); }

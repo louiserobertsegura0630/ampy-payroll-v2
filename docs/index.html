@@ -306,11 +306,46 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   try { S = { ...def(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
+  // ---------- live backend (when this page is served by server/index.js the API is the truth; otherwise built-in data) ----------
+  const DAYS_ISO = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
+  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null };
+  async function api(path, body) {
+    const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(API.user ? { "x-user": API.user } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+  }
+  async function detectLive() { try { const c = new AbortController(); setTimeout(() => c.abort(), 1500); const r = await fetch("/api/health", { signal: c.signal }); API.live = r.ok; } catch { API.live = false; } }
+  const BONUS_KINDS = ["sales", "install", "membership", "booking"];
+  function mapWeek(w) {
+    const hours = w.wages.days.map((d) => d.paid);
+    const bonuses = w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).reduce((a, l) => a + l.pay, 0);
+    const reviews = w.lines.filter((l) => l.kind === "review").reduce((a, l) => a + l.pay, 0);
+    const finished = hours.filter((h) => h > 0).length;
+    const done = w.dayStates.filter((d, i) => hours[i] > 0 && d.state !== "waiting").length;
+    const b = w.wages.buckets;
+    return { hours, worked: w.wages.hours, ord: b.ordinary, ot1: b.ot1 + b.weekend, ot2: b.ot2 + b.holiday, wages: w.wages.total + w.leave.total, leave: w.leave.total, bonuses, reviews, moneyBack: w.moneyBack, total: w.total, tax: w.tax, sup: w.superTotal, done, finished, net: w.net, lines: w.lines, heldLines: w.heldLines, rolledLines: w.rolledLines, signState: w.signState, locked: w.locked, payDay: w.week.payDay };
+  }
+  async function loadLive() {
+    API.user = S.user.role === "office" ? "office" : S.me;
+    const ppl = await api("/api/people");
+    const ids = S.user.role === "office" ? ppl.map((p) => p.id) : [S.me];
+    const weeks = await Promise.all(ids.map((id) => api(`/api/my-week/${id}`)));
+    API.weeks = Object.fromEntries(weeks.map((w) => [w.personId, w]));
+    PEOPLE.length = 0;
+    for (const p of ppl) { const w = API.weeks[p.id]; PEOPLE.push({ id: p.id, name: p.name, role: p.role, rate: p.rate ?? 0, hours: w ? w.wages.days.map((d) => d.paid) : [0, 0, 0, 0, 0, 0, 0], bonuses: w ? w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).map((l) => ({ job: l.jobNumber || l.kind, kind: l.kind, amt: l.pay })) : [], moneyBack: w ? w.lines.filter((l) => l.kind === "reimbursement").map((l) => ({ shop: l.note, amt: l.pay, job: "—" })) : [], reviews: w ? w.lines.filter((l) => l.kind === "review").length : 0 }); }
+    if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run")]);
+    else [API.receipts, API.leave, API.payslips] = await Promise.all([api("/api/receipts"), api("/api/leave"), api(`/api/payslips/${S.me}`)]);
+  }
+  /** Do a backend action, then redraw. Errors from the rules show as a toast ("Accept or fix every day first"). */
+  async function act(path, body, okText) { try { await api(path, body); if (okText) toast(okText); await render(); return true; } catch (e) { toast(e.message); return false; } }
+  const approved = () => (API.live ? Boolean(API.run && API.run.run.state !== "draft") : S.approved);
+
   // ---------- prototype pay rules (NOT the real award rules) ----------
   const money = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const h1 = (n) => Number(n).toFixed(2) + " h";
-  function dayHours(p, i) { const f = S.fixes.find((x) => x.who === p.id && x.day === i && x.state === "approved"); return f ? f.hours : p.hours[i]; }
-  function week(p) {
+  function dayHoursLocal(p, i) { const f = S.fixes.find((x) => x.who === p.id && x.day === i && x.state === "approved"); return f ? f.hours : p.hours[i]; }
+  const dayHours = (p, i) => (API.live && API.weeks[p.id] ? API.weeks[p.id].wages.days[i].paid : dayHoursLocal(p, i));
+  const week = (p) => (API.live && API.weeks[p.id] ? mapWeek(API.weeks[p.id]) : weekLocal(p));
+  function weekLocal(p) {
     const hours = p.hours.map((_, i) => dayHours(p, i));
     const worked = hours.reduce((a, b) => a + b, 0);
     const ord = Math.min(worked, 38), ot1 = Math.min(Math.max(worked - 38, 0), 2), ot2 = Math.max(worked - 40, 0);
@@ -325,14 +360,16 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const finished = hours.map((h, i) => (h > 0 ? i : -1)).filter((i) => i >= 0).length;
     return { hours, worked, ord, ot1, ot2, wages, bonuses, reviews, moneyBack, total, tax, sup, done, finished, net: total - tax };
   }
+  const LIVE_STATE = { waiting: "waiting", accepted: "accepted", "with office": "fix sent", approved: "approved", declined: "declined" };
   function dayState(p, i) {
+    if (API.live && API.weeks[p.id]) { const w = API.weeks[p.id]; if (w.wages.days[i].paid === 0 && !w.dayStates[i].fix) return "none"; return LIVE_STATE[w.dayStates[i].state] || w.dayStates[i].state; }
     if (p.hours[i] === 0) return "none";
     const f = S.fixes.find((x) => x.who === p.id && x.day === i);
     if (f) return f.state === "with office" ? "fix sent" : f.state;
     return S.days[p.id + ":" + i] === "ok" ? "accepted" : "waiting";
   }
   const me = () => PEOPLE.find((p) => p.id === S.me) || PEOPLE[0];
-  const signOf = (p) => S.sign[p.id] || { state: "open" };
+  const signOf = (p) => { if (API.live && API.weeks[p.id]) { const w = API.weeks[p.id]; return w.signState === "accepted" ? { state: "signed", at: (w.signOff?.at || "").replace("T", " ") } : w.signState === "challenged" ? { state: "flagged" } : { state: w.signState === "not-yet" ? "not-yet" : w.signState === "not-answered" ? "closed" : "open" }; } return S.sign[p.id] || { state: "open" }; };
   const allSigned = () => PEOPLE.every((p) => signOf(p).state === "signed");
 
   // ---------- small helpers ----------
@@ -360,7 +397,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
     office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out]],
   };
-  const counts = () => ({ fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
+  const counts = () => (API.live ? { fixes: API.fixes.filter((f) => f.state === "with office").length + API.challenges.filter((c) => c.state === "open").length + API.receipts.filter((r) => r.state === "with office").length + API.leave.filter((l) => l.state === "with office").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length } : { fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
 
   let toastT = null;
   function toast(text) { document.querySelectorAll(".toast").forEach((t) => t.remove()); const t = el(`<div class="toast" role="status">${esc(text)}</div>`); document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
@@ -392,7 +429,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const segs = parts.map(([k, c, cls]) => { const len = (c / sumParts) * 100; const o = off; off += len; return `<circle class="${cls}" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="${Math.max(0, len - 1.5)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"></circle>`; }).join("");
     const first = p.name.split(" ")[0];
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
-      <div class="banner"><div><b>Welcome back, ${first}! Here's your week.</b><div class="mute">${sg.state === "signed" ? "Signed off — paid " + WEEK.payDay + "." : w.done < w.finished ? (w.finished - w.done) + " days still to accept under Hours, then sign off by " + WEEK.closes + "." : "All days done — sign off by " + WEEK.closes + "."}</div></div><div class="btns"><button type="button" class="btn small" data-act="flag">${I.alert} Flag</button><button type="button" class="btn small" style="background:var(--orange);color:#fff" data-act="looks">${I.check} Looks Right</button></div></div>
+      <div class="banner"><div><b>Welcome back, ${first}! Here's your week.</b><div class="mute">${sg.state === "signed" ? "Signed off — paid " + WEEK.payDay + "." : sg.state === "not-yet" ? "Sign-off opens Wednesday 5 pm." : sg.state === "closed" ? "Sign-off closed — bonuses roll to next week." : w.done < w.finished ? (w.finished - w.done) + " days still to accept under Hours, then sign off by " + WEEK.closes + "." : "All days done — sign off by " + WEEK.closes + "."}</div></div><div class="btns"><button type="button" class="btn small" data-act="flag">${I.alert} Flag</button><button type="button" class="btn small" style="background:var(--orange);color:#fff" data-act="looks">${I.check} Looks Right</button></div></div>
       <div class="kpi"><div class="tile"><span class="k">This week's pay</span><b class="stat num">${money(w.total)}</b><span class="delta">before tax · paid ${WEEK.payDay}</span></div><div class="tile"><span class="k">Hours</span><b class="stat num">${h1(w.worked)}</b><span class="delta">${w.ot1 + w.ot2 ? h1(w.ot1 + w.ot2) + " overtime" : "no overtime"} · ${w.done} of ${w.finished} days done</span></div><div class="tile"><span class="k">Bonuses</span><b class="stat num">${money(w.bonuses + w.reviews)}</b><span class="delta">${p.bonuses.length} job line${p.bonuses.length === 1 ? "" : "s"} · ${p.reviews} review${p.reviews === 1 ? "" : "s"}</span></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(w.moneyBack)}</b><span class="delta">${p.moneyBack.length ? p.moneyBack.length + " receipt" + (p.moneyBack.length === 1 ? "" : "s") + " approved" : "no receipts this week"}</span></div></div>
       <div class="filters"><span>${status}</span><span class="mute">Pay day ${WEEK.payDay} · Week ${WEEK.start} – ${WEEK.end}</span><span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="payslips">All payslips →</button></div>
       <div class="two-col">
@@ -407,7 +444,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     </div>`);
     v.querySelector('[data-act="looks"]').onclick = () => openSign(p, w);
     v.querySelector('[data-act="flag"]').onclick = () => openFlag(p, w);
-    v.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => { S.days[p.id + ":" + b.dataset.ok] = "ok"; save(); render(); }));
+    v.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[b.dataset.ok] }, "Day accepted"); S.days[p.id + ":" + b.dataset.ok] = "ok"; save(); render(); }));
     v.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => openFix(p, Number(b.dataset.fix))));
     const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
     v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = hist[i]; const show = () => { const box = svg.getBoundingClientRect(); tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = (pts[i][0] / W) * box.width + "px"; tip.style.top = (pts[i][1] / H) * box.height + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
@@ -452,11 +489,13 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     </div>`);
     const close = sheet("Sign Off Your Week", body);
     const btn = body.querySelector("#signbtn");
-    if (btn) btn.onclick = () => { if (!body.querySelector("#happy").checked) return toast("Tick the box once everything looks right."); S.sign[p.id] = { state: "signed", at: "Wed 2 Dec 5:14 pm" }; save(); close(); toast("Signed and sent to the office ✓"); render(); };
+    if (btn) btn.onclick = async () => { if (!body.querySelector("#happy").checked) return toast("Tick the box once everything looks right."); if (API.live) { if (await act(`/api/sign-off/${p.id}`, { accept: true }, "Signed and sent to the office ✓")) close(); return; } S.sign[p.id] = { state: "signed", at: "Wed 2 Dec 5:14 pm" }; save(); close(); toast("Signed and sent to the office ✓"); render(); };
   }
   function openFlag(p, w) {
     let pick = null;
-    const lines = signLines(p, w).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + i })).filter((_, i) => p.hours[i] > 0));
+    const lines = API.live
+      ? w.lines.map((l) => ({ k: `${l.kind === "reimbursement" ? "Money back" : l.kind[0].toUpperCase() + l.kind.slice(1)}${l.jobNumber ? " " + l.jobNumber : ""}${l.note && l.kind === "reimbursement" ? " · " + l.note : ""}`, v: l.pay, ref: l.ref })).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + DAYS_ISO[i] })).filter((_, i) => p.hours[i] > 0))
+      : signLines(p, w).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + i })).filter((_, i) => p.hours[i] > 0));
     const body = el(`<div><p class="mute">Tap the line that looks wrong, say why, and the office will reply. The rest of your week still pays on ${WEEK.payDay}.</p>
       <div class="lines">${lines.map((l) => `<div class="l pick" data-ref="${l.ref}" tabindex="0"><span>${l.k}</span>${l.v === null ? "" : `<b class="num">${money(l.v)}</b>`}</div>`).join("")}</div>
       <div class="form"><label>What's wrong?<textarea id="why" rows="3" placeholder="e.g. I worked until 5:30 pm on Tuesday"></textarea></label>
@@ -467,6 +506,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       const why = body.querySelector("#why").value.trim();
       if (!pick) return toast("Tap the line that's wrong first.");
       if (why.length < 5) return toast("Say a bit more about what's wrong.");
+      if (API.live) { act(`/api/sign-off/${p.id}`, { accept: false, challengedRefs: [pick], reason: why }, "Flag sent to the office").then((ok) => ok && close()); return; }
       S.flags.push({ who: p.id, ref: pick, line: lines.find((l) => l.ref === pick).k, why, state: "open" });
       S.sign[p.id] = { state: "flagged" }; save(); close(); toast("Flag sent to the office"); render();
     };
@@ -482,7 +522,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       const fix = S.fixes.find((x) => x.who === p.id && x.day === i);
       const pill = st === "accepted" ? '<span class="pill good">Accepted ✓</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed ✓</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? '<span class="pill">No hours</span>' : "";
       const row = el(`<div class="day"><div><div class="d">${d}</div><div class="t">${p.hours[i] ? `${hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)} · ${h1(hrs)}` : "Day off"}${fix && fix.state === "declined" ? ` · <span class="mute">${esc(fix.reply)}</span>` : ""}</div></div><div class="acts">${pill}${st === "waiting" ? `<button type="button" class="btn small good" data-ok>Accept</button><button type="button" class="btn small" data-fix>Fix It</button>` : ""}</div></div>`);
-      const ok = row.querySelector("[data-ok]"); if (ok) ok.onclick = () => { S.days[p.id + ":" + i] = "ok"; save(); render(); };
+      const ok = row.querySelector("[data-ok]"); if (ok) ok.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[i] }, "Day accepted"); S.days[p.id + ":" + i] = "ok"; save(); render(); };
       const fx = row.querySelector("[data-fix]"); if (fx) fx.onclick = () => openFix(p, i);
       list.appendChild(row);
     });
@@ -500,6 +540,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       const hours = Math.round(((b[0] * 60 + b[1] - (a[0] * 60 + a[1]) - lunch) / 60) * 100) / 100;
       if (!(hours > 0)) return toast("Clock out must be after clock in.");
       if (why.length < 3) return toast("Say why, so the office knows.");
+      if (API.live) { act(`/api/days/${p.id}/fix`, { day: DAYS_ISO[i], from: body.querySelector("#in").value, to: body.querySelector("#out").value, lunchMinutes: lunch, reason: why }, "Fix sent to the office").then((ok) => ok && close()); return; }
       S.fixes = S.fixes.filter((x) => !(x.who === p.id && x.day === i));
       S.fixes.push({ who: p.id, day: i, was: p.hours[i], hours, why, state: "with office" }); save(); close(); toast("Fix sent to the office"); render();
     };
@@ -508,7 +549,9 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- staff: Payslips ----------
   function pagePayslips() {
     const p = me(), w = week(p);
-    const rows = [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }, ...PAST];
+    const rows = API.live
+      ? [...(w.locked ? [] : [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }]), ...API.payslips.map((s) => ({ payDay: "Thu " + s.payDay.slice(8).replace(/^0/, "") + " Dec", total: s.total, hours: s.lines.find((l) => l.kind === "wages")?.snapshot?.buckets ? Object.values(s.lines.find((l) => l.kind === "wages").snapshot.buckets).reduce((a, b) => a + b, 0) : w.worked, tax: Math.round(s.total * 0.21 - 60) }))]
+      : [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }, ...PAST];
     let ytd = 0; const ytdList = rows.slice().reverse().map((r) => (ytd += r.total)).reverse();
     const v = el(`<section class="card"><h2>Payslips</h2><p class="mute">Tap a week to open it. Year To Date adds up from 1 July.</p><div class="scroll"><table class="table"><thead><tr><th>Pay day</th><th class="r">Hours</th><th class="r">Before tax</th><th class="r">Tax</th><th class="r">Year to date</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-i="${i}" style="cursor:pointer"><td><b>${r.payDay}</b>${r.live ? ' <span class="pill">Not final</span>' : ""}</td><td class="r num">${h1(r.hours)}</td><td class="r num"><b>${money(r.total)}</b></td><td class="r num">${money(r.tax)}</td><td class="r num">${money(ytdList[i])}</td></tr>`).join("")}</tbody></table></div></section>`);
     v.querySelectorAll("tr[data-i]").forEach((tr) => (tr.onclick = () => { const r = rows[Number(tr.dataset.i)]; sheet("Payslip · " + r.payDay, el(`<div class="lines"><div class="l"><span>Hours</span><b class="num">${h1(r.hours)}</b></div><div class="l"><span>Before tax</span><b class="num">${money(r.total)}</b></div><div class="l"><span>Tax</span><b class="num">− ${money(r.tax)}</b></div><div class="l"><span>Super (on top)</span><b class="num">${money(r.total * 0.12)}</b></div><div class="l"><b>Into your bank</b><b class="num">${money(r.total - r.tax)}</b></div></div>`)); }));
@@ -518,13 +561,13 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- staff: Receipts ----------
   function pageReceipts() {
     const p = me();
-    const mine = [...p.moneyBack.map((r) => ({ ...r, state: "approved · paid " + WEEK.payDay })), ...S.receipts.filter((r) => r.who === p.id)];
+    const mine = API.live ? API.receipts.filter((r) => r.personId === p.id).map((r) => ({ shop: r.shop, amt: r.total, job: r.jobNumber || "—", state: r.state === "approved" ? "approved · paid " + (r.decidedOn < "2026-12-03" ? WEEK.payDay : "next Thursday") : r.state })) : [...p.moneyBack.map((r) => ({ ...r, state: "approved · paid " + WEEK.payDay })), ...S.receipts.filter((r) => r.who === p.id)];
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px"><section class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><h2>Snap A Receipt</h2><p class="mute">Take a photo, we read it, you check it, done.</p></div><button type="button" class="btn primary" id="snap">${I.card} Snap receipt</button></section>
       <section class="card"><h2>My Receipts</h2><div class="rows">${mine.length ? mine.map((r) => `<div class="row sub"><div class="meta"><b>${esc(r.shop)}</b><span class="mute">Job ${esc(r.job)} · ${esc(r.state)}</span></div><b class="num">${money(r.amt)}</b></div>`).join("") : '<p class="mute">No receipts yet.</p>'}</div></section></div>`);
     v.querySelector("#snap").onclick = () => {
       const body = el(`<div class="form"><p class="msg">Prototype: no camera here. In the real app you'd take a photo and the reader fills this in.</p><label>Shop<input id="shop" value="Bunnings Epsom"></label><div class="two"><label>Total<input id="amt" type="number" step="0.01" value="48.90"></label><label>Job number<input id="job" value="#4102"></label></div><label>Who paid?<select id="paid"><option>I paid — reimburse me</option><option>Company card</option></select></label><button type="button" class="btn primary" id="send">Looks right, send</button></div>`);
       const close = sheet("Snap A Receipt", body);
-      body.querySelector("#send").onclick = () => { S.receipts.push({ who: p.id, shop: body.querySelector("#shop").value, amt: Number(body.querySelector("#amt").value || 0), job: body.querySelector("#job").value, state: body.querySelector("#paid").value.startsWith("I paid") ? "with office" : "filed (company card)" }); save(); close(); toast("Receipt sent"); render(); };
+      body.querySelector("#send").onclick = () => { if (API.live) { act(`/api/receipts/${p.id}`, { shop: body.querySelector("#shop").value, total: Number(body.querySelector("#amt").value || 0), gst: 0, jobNumber: body.querySelector("#job").value, paidWith: body.querySelector("#paid").value.startsWith("I paid") ? "reimburse" : "card" }, "Receipt sent").then((ok) => ok && close()); return; } S.receipts.push({ who: p.id, shop: body.querySelector("#shop").value, amt: Number(body.querySelector("#amt").value || 0), job: body.querySelector("#job").value, state: body.querySelector("#paid").value.startsWith("I paid") ? "with office" : "filed (company card)" }); save(); close(); toast("Receipt sent"); render(); };
     };
     return [v];
   }
@@ -532,8 +575,9 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- staff: Time Off ----------
   function pageTimeOff() {
     const p = me();
-    const mine = [...LEAVE, ...S.leave.filter((l) => l.who === p.id)];
-    const offDays = { 14: "off", 18: "pend" }; S.leave.filter((l) => l.who === p.id).forEach((l) => (offDays[l.d] = "pend"));
+    const KIND_WORD = { annual: "Annual leave", sick: "Sick / carer's", carers: "Carer's leave", unpaid: "Unpaid", other: "Other" };
+    const mine = API.live ? API.leave.filter((l) => l.personId === p.id).map((l) => ({ day: l.from, type: KIND_WORD[l.kind] || l.kind, hours: l.partDay ? l.hours : 7.6, state: l.state, d: l.from.startsWith("2026-12-") ? Number(l.from.slice(8)) : null })) : [...LEAVE, ...S.leave.filter((l) => l.who === p.id)];
+    const offDays = API.live ? {} : { 14: "off", 18: "pend" }; (API.live ? mine : S.leave.filter((l) => l.who === p.id)).forEach((l) => { if (l.d) offDays[l.d] = l.state === "approved" ? "off" : l.state === "declined" ? "" : "pend"; });
     const cells = []; for (let i = 0; i < 2; i++) cells.push('<div class="c blank"></div>');
     for (let d = 1; d <= 31; d++) cells.push(`<div class="c ${offDays[d] || ""} ${d === 2 ? "today" : ""}">${d}</div>`);
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px"><section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>December 2026</h2><button type="button" class="btn primary small" id="ask">${I.cal} Request time off</button></div><div class="cal" style="margin-top:12px">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div><p class="mute xs" style="margin:10px 0 0">Blue = approved · Orange = with office · Outline = today</p></section>
@@ -541,7 +585,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     v.querySelector("#ask").onclick = () => {
       const body = el(`<div class="form"><label>Day in December<input id="d" type="number" min="3" max="31" value="21"></label><label>Type<select id="t"><option>Annual leave</option><option>Sick / carer's</option><option>Unpaid</option></select></label><label>Hours<select id="h"><option value="7.6">Whole day (7.6 h)</option><option value="3.8">Half day (3.8 h)</option></select></label><button type="button" class="btn primary" id="send">Send request</button></div>`);
       const close = sheet("Request Time Off", body);
-      body.querySelector("#send").onclick = () => { const d = Number(body.querySelector("#d").value); if (!(d >= 3 && d <= 31)) return toast("Pick a day from 3 to 31."); S.leave.push({ who: p.id, d, day: `${d} Dec`, type: body.querySelector("#t").value, hours: Number(body.querySelector("#h").value), state: "with office" }); save(); close(); toast("Request sent to the office"); render(); };
+      body.querySelector("#send").onclick = () => { const d = Number(body.querySelector("#d").value); if (!(d >= 3 && d <= 31)) return toast("Pick a day from 3 to 31."); if (API.live) { const iso = `2026-12-${String(d).padStart(2, "0")}`; const kind = { "Annual leave": "annual", "Sick / carer's": "sick", Unpaid: "unpaid" }[body.querySelector("#t").value]; const half = body.querySelector("#h").value === "3.8"; act(`/api/leave/${p.id}`, { kind, from: iso, to: iso, partDay: half, hours: half ? 3.8 : 7.6 }, "Request sent to the office").then((ok) => ok && close()); return; } S.leave.push({ who: p.id, d, day: `${d} Dec`, type: body.querySelector("#t").value, hours: Number(body.querySelector("#h").value), state: "with office" }); save(); close(); toast("Request sent to the office"); render(); };
     };
     return [v];
   }
@@ -596,18 +640,18 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
     const ok = allSigned();
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
-      <div class="tiles"><div class="tile"><span class="k">To pay ${WEEK.payDay}</span><b class="stat num">${money(tot)}</b><span class="mute">before tax · ${PEOPLE.length} people</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(back)}</b></div><div class="tile"><span class="k">Status</span><b class="stat">${S.approved ? "Approved" : "Draft"}</b><span class="mute">${ok ? "Everyone has signed" : counts().signed + " not signed yet"}</span></div></div>
-      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Everyone · ${WEEK.start} – ${WEEK.end}</h2><div class="actions" style="margin:0">${S.approved ? '<span class="pill good">Approved · ready for Xero</span>' : `<button type="button" class="btn primary" id="approve" ${ok ? "" : "disabled"}>${I.check} Approve pay run</button>${ok ? "" : '<button type="button" class="btn small" id="anyway">Approve anyway…</button>'}`}</div></div>
+      <div class="tiles"><div class="tile"><span class="k">To pay ${WEEK.payDay}</span><b class="stat num">${money(tot)}</b><span class="mute">before tax · ${PEOPLE.length} people</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(back)}</b></div><div class="tile"><span class="k">Status</span><b class="stat">${approved() ? (API.live && API.run.run.state === "paid" ? "In Xero" : "Approved") : "Draft"}</b><span class="mute">${ok ? "Everyone has signed" : counts().signed + " not signed yet"}</span></div></div>
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Everyone · ${WEEK.start} – ${WEEK.end}</h2><div class="actions" style="margin:0">${approved() ? '<span class="pill good">Approved · ready for Xero</span>' : `<button type="button" class="btn primary" id="approve" ${ok ? "" : "disabled"}>${I.check} Approve pay run</button>${ok ? "" : '<button type="button" class="btn small" id="anyway">Approve anyway…</button>'}`}</div></div>
       <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Total</th><th>Signed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b><br><span class="mute xs">${r.p.role}</span></td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${money(r.w.wages)}</td><td class="r num">${money(r.w.bonuses + r.w.reviews)}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td></tr>`).join("")}</tbody></table></div></section></div>`);
-    const ap = v.querySelector("#approve"); if (ap) ap.onclick = () => { S.approved = true; save(); toast("Pay run approved"); render(); };
-    const an = v.querySelector("#anyway"); if (an) an.onclick = () => { const body = el(`<div class="form"><p class="msg bad">${counts().signed} people haven't signed. Approving anyway is logged with your reason.</p><label>Reason<textarea id="why" rows="2"></textarea></label><button type="button" class="btn bad" id="go">Approve anyway</button></div>`); const close = sheet("Approve Anyway?", body); body.querySelector("#go").onclick = () => { if (body.querySelector("#why").value.trim().length < 5) return toast("Write a reason first."); S.approved = true; save(); close(); toast("Approved anyway (logged)"); render(); }; };
+    const ap = v.querySelector("#approve"); if (ap) ap.onclick = () => { if (API.live) return act("/api/pay-run/approve", {}, "Pay run approved — every line is locked"); S.approved = true; save(); toast("Pay run approved"); render(); };
+    const an = v.querySelector("#anyway"); if (an) an.onclick = () => { const body = el(`<div class="form"><p class="msg bad">${counts().signed} people haven't signed. Approving anyway is logged with your reason.</p><label>Reason<textarea id="why" rows="2"></textarea></label><button type="button" class="btn bad" id="go">Approve anyway</button></div>`); const close = sheet("Approve Anyway?", body); body.querySelector("#go").onclick = () => { if (body.querySelector("#why").value.trim().length < 5) return toast("Write a reason first."); if (API.live) { act("/api/pay-run/approve", { reason: body.querySelector("#why").value.trim() }, "Approved anyway (logged)").then((ok) => ok && close()); return; } S.approved = true; save(); close(); toast("Approved anyway (logged)"); render(); }; };
     return [v];
   }
 
   // ---------- office: Who's Signed ----------
   function pageSigned() {
     const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Who's Signed · closes ${WEEK.closes}</h2><button type="button" class="btn small" id="remind">Send reminder text${S.reminders ? ` (${S.reminders} sent)` : ""}</button></div><div class="rows" style="margin-top:8px">${PEOPLE.map((p) => { const sg = signOf(p), w = week(p); return `<div class="row sub"><div class="meta"><b>${p.name}</b><span class="mute">${w.done} of ${w.finished} days done · ${money(w.total)}</span></div>${sg.state === "signed" ? `<span class="pill good">Signed ${sg.at}</span>` : sg.state === "flagged" ? '<span class="pill orange">Flagged — see Fixes & Flags</span>' : '<span class="pill">Waiting</span>'}</div>`; }).join("")}</div></section>`);
-    v.querySelector("#remind").onclick = () => { S.reminders++; save(); toast(`Reminder text sent to ${counts().signed} people (pretend)`); render(); };
+    v.querySelector("#remind").onclick = () => { S.reminders++; save(); toast(`Reminder text sent to ${counts().signed} people (pretend)`); if (!API.live) render(); };
     return [v];
   }
 
@@ -628,19 +672,36 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     return [v];
   }
 
+  function pageFixesLive() {
+    const name = (id) => PEOPLE.find((p) => p.id === id)?.name || id;
+    const dayName = (iso) => DAYS[DAYS_ISO.indexOf(iso)] || iso;
+    const fixes = API.fixes.filter((f) => f.state === "with office"), flags = API.challenges.filter((c) => c.state === "open"), rcs = API.receipts.filter((r) => r.state === "with office"), lvs = API.leave.filter((l) => l.state === "with office");
+    const done = [...API.fixes.filter((f) => f.state !== "with office").map((f) => ({ who: f.personId, what: dayName(f.day) + " · " + h1(f.hours), reply: f.reply, state: f.state })), ...API.challenges.filter((c) => c.state !== "open").map((c) => ({ who: c.personId, what: c.ref, reply: c.reply, state: "answered" })), ...API.receipts.filter((r) => ["approved", "declined"].includes(r.state)).map((r) => ({ who: r.personId, what: r.shop + " " + money(r.total), reply: r.reason || "", state: r.state })), ...API.leave.filter((l) => ["approved", "declined"].includes(l.state)).map((l) => ({ who: l.personId, what: "Leave " + l.from, reply: l.reason || "", state: l.state }))];
+    const sec = (title, list, empty = "Nothing waiting.") => `<section class="card"><h2>${title} (${list.length})</h2><div class="rows">${list.length ? "" : `<p class="mute">${empty}</p>`}</div></section>`;
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">${sec("Hour Fixes To Approve", fixes)}${sec("Flags To Answer", flags)}${sec("Receipts To Approve", rcs)}${sec("Time Off To Approve", lvs)}${done.length ? `<section class="card"><h2>Decided</h2><div class="rows">${done.map((d) => `<div class="row sub"><div class="meta"><b>${name(d.who)} · ${esc(d.what)}</b><span class="mute">${esc(d.reply || "")}</span></div><span class="pill ${["approved", "answered"].includes(d.state) ? "good" : "bad"}">${esc(d.state)}</span></div>`).join("")}</div></section>` : ""}</div>`);
+    const secs = v.querySelectorAll("section .rows");
+    const ask = (title, hint, go) => { const body = el(`<div class="form"><label>Reply (they get a text)<textarea id="r" rows="2">${esc(hint)}</textarea></label><button type="button" class="btn primary" id="go">Send</button></div>`); const close = sheet(title, body); body.querySelector("#go").onclick = () => go(body.querySelector("#r").value.trim()).then((ok) => ok && close()); };
+    fixes.forEach((f) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(f.personId)} · ${dayName(f.day)}</b><span class="mute">${f.from} → ${f.to} · <b>${h1(f.hours)}</b> · "${esc(f.reason)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/hour-fixes/${f.id}/decide`, { approve: true }, "Approved — paid as fixed"); row.querySelector("[data-d]").onclick = () => ask("Decline fix", "Declined — paid as clocked", (reply) => act(`/api/hour-fixes/${f.id}/decide`, { approve: false, reply }, "Declined")); secs[0].appendChild(row); });
+    flags.forEach((c) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(c.personId)} · ${esc(c.ref)}</b><span class="mute">"${esc(c.reason)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Reply</button></div></div>`); row.querySelector("[data-a]").onclick = () => ask("Reply to flag", "Checked — it's right as shown", (reply) => act(`/api/challenges/${c.id}/decide`, { reply }, "Reply sent")); secs[1].appendChild(row); });
+    rcs.forEach((r) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(r.personId)} · ${esc(r.shop)} · ${money(r.total)}</b><span class="mute">Job ${esc(r.jobNumber || "—")} · reimburse</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve for Thursday</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/receipts/${r.id}/decide`, { approve: true }, "Approved — paid back Thursday"); row.querySelector("[data-d]").onclick = () => ask("Decline receipt", "Not a work receipt", (reason) => act(`/api/receipts/${r.id}/decide`, { approve: false, reason }, "Declined")); secs[2].appendChild(row); });
+    lvs.forEach((l) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(l.personId)} · ${l.from}${l.to && l.to !== l.from ? " – " + l.to : ""}</b><span class="mute">${esc(l.kind)}${l.partDay ? " · " + h1(l.hours) : ""}</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/leave/${l.id}/decide`, { approve: true }, "Approved"); row.querySelector("[data-d]").onclick = () => ask("Decline leave", "Too many people off that day", (reason) => act(`/api/leave/${l.id}/decide`, { approve: false, reason }, "Declined")); secs[3].appendChild(row); });
+    return [v];
+  }
+
   // ---------- office: Xero ----------
   function pageXero() {
     const rows = PEOPLE.map((p) => ({ p, w: week(p) }));
     const csv = ["Name,Ordinary h,OT 1.5x h,OT 2x h,Wages,Bonuses,Reviews,Money back,Super", ...rows.map(({ p, w }) => [p.name, w.ord.toFixed(2), w.ot1.toFixed(2), w.ot2.toFixed(2), w.wages.toFixed(2), w.bonuses.toFixed(2), w.reviews.toFixed(2), w.moneyBack.toFixed(2), w.sup.toFixed(2)].join(","))].join("\n");
-    const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Xero Sheet · week ending ${WEEK.end}</h2><p class="mute">${S.approved ? "Approved — copy into Xero." : "Not approved yet — figures can still change."}</p></div><button type="button" class="btn primary" id="copy" ${S.approved ? "" : "disabled"}>${I.out} Copy for Xero</button></div>
+    const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Xero Sheet · week ending ${WEEK.end}</h2><p class="mute">${approved() ? "Approved — copy into Xero." : "Not approved yet — figures can still change."}</p></div><div class="actions" style="margin:0"><button type="button" class="btn primary" id="copy" ${approved() ? "" : "disabled"}>${I.out} Copy for Xero</button>${API.live && approved() && API.run.run.state !== "paid" ? '<button type="button" class="btn small good" id="xeroed">Mark entered in Xero</button>' : ""}</div></div>
       <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th class="r">Ordinary</th><th class="r">1.5×</th><th class="r">2×</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Reviews</th><th class="r">Money back</th><th class="r">Super</th></tr></thead><tbody>${rows.map(({ p, w }) => `<tr><td><b>${p.name}</b></td><td class="r num">${w.ord.toFixed(2)}</td><td class="r num">${w.ot1.toFixed(2)}</td><td class="r num">${w.ot2.toFixed(2)}</td><td class="r num">${money(w.wages)}</td><td class="r num">${money(w.bonuses)}</td><td class="r num">${money(w.reviews)}</td><td class="r num">${money(w.moneyBack)}</td><td class="r num">${money(w.sup)}</td></tr>`).join("")}</tbody></table></div>
       <p class="mute xs" style="margin:10px 0 0">Bonuses already include super — never add super on top of them.</p><textarea id="csvbox" class="mute xs" style="width:100%;margin-top:10px;font-family:monospace;height:90px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);color:var(--ink)" readonly>${esc(csv)}</textarea></section>`);
     v.querySelector("#copy").onclick = async () => { try { await navigator.clipboard.writeText(csv); toast("Copied — paste into Xero"); } catch { v.querySelector("#csvbox").select(); toast("Select all and copy the text below"); } };
+    const xe = v.querySelector("#xeroed"); if (xe) xe.onclick = () => act("/api/pay-run/xero-entered", {}, "Marked as entered in Xero — payslips are final");
     return [v];
   }
 
   // ---------- shell ----------
-  const ROUTES = { dash: pageDash, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: pageFixes, xero: pageXero };
+  const ROUTES = { dash: pageDash, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
   const TITLES = { dash: "Payroll", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
   function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; }
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
@@ -670,8 +731,11 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     applyTheme();
     window.scrollTo({ top: 0 });
   }
-  function render() {
+  let rendering = null;
+  function render() { return (rendering = (rendering || Promise.resolve()).then(renderNow).catch((e) => { toast(e.message); console.error(e); }).finally(() => (rendering = null))); }
+  async function renderNow() {
     if (!S.user) return renderLogin();
+    if (API.live) await loadLive();
     let page = route(); if (S.user.role === "staff" && !PAGES.staff.some((p) => p[0] === page)) page = "home";
     if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
     const admin = S.user.role === "office";
@@ -693,7 +757,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       <div class="bar"><label class="search">${I.search}<input type="search" placeholder="Search" aria-label="Search" id="q"></label>
         <div class="right">${admin ? '<div class="seg" role="group" aria-label="Side"><button type="button" data-side="office">Admin Panel</button><button type="button" data-side="staff">User Panel</button></div>' : ""}<span class="icon" aria-hidden="true">${I.mail}</span><span class="icon" aria-hidden="true">${I.bell}${counts().fixes ? '<i class="dot"></i>' : ""}</span>
           ${S.side === "staff" && !admin ? `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><b style="font-size:14px">${p.name}</b></span>` : S.side === "staff" ? `<label class="mute" style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">OF</span><b style="font-size:14px">Office</b></span>`}</div></div>
-      <div class="crumb"><h1>${TITLES[page]}</h1><span class="path">${I.home.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2"')} Home › <b>${crumbTitle}</b>${TITLES[page] !== crumbTitle ? ` › <b>${TITLES[page]}</b>` : ""}</span><span class="date">${TODAY}</span></div></div>`);
+      <div class="crumb"><h1>${TITLES[page]}</h1><span class="pill ${API.live ? "good" : ""}" title="${API.live ? "Figures come from the backend" : "No backend here — the page uses its built-in made-up figures"}">${API.live ? "Live backend" : "Built-in data"}</span><span class="path">${I.home.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2"')} Home › <b>${crumbTitle}</b>${TITLES[page] !== crumbTitle ? ` › <b>${TITLES[page]}</b>` : ""}</span><span class="date">${TODAY}</span></div></div>`);
     top.querySelector("#q").onkeydown = (e) => { if (e.key === "Enter") toast("Search comes later in the prototype"); };
     const mt = el(`<div class="mobile-top"><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>`);
     view.append(mt, top, ...ROUTES[page]());
@@ -704,7 +768,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     applyTheme();
     animate(view);
     view.appendChild(el(`<p class="note">Prototype with made-up people and pay. Nothing here is connected to Xero, ServiceTitan or the bank. Your taps are remembered only in this browser. <button type="button" class="btn small" id="reset">Start again</button></p>`));
-    view.querySelector("#reset").onclick = () => { S = def(); save(); location.hash = ""; render(); };
+    view.querySelector("#reset").onclick = async () => { if (API.live && S.user.role === "office") { await api("/api/reset", {}).catch((e) => toast(e.message)); } S = def(); save(); location.hash = ""; render(); };
     window.scrollTo({ top: 0 });
   }
   // ---------- motion ----------
@@ -725,7 +789,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     view.querySelectorAll(".donut circle, .ring .fill").forEach((c) => { const want = c.getAttribute("stroke-dasharray"); if (!want) return; c.setAttribute("stroke-dasharray", "0 100"); requestAnimationFrame(() => requestAnimationFrame(() => c.setAttribute("stroke-dasharray", want))); });
   }
   window.addEventListener("hashchange", render);
-  render();
+  detectLive().then(render);
 })();
 </script>
 

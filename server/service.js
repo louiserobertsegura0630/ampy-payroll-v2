@@ -127,6 +127,14 @@ export class Payroll {
     run = run ? this.store.update("payRuns", run.id, { totals, builtAt: this.now() }, user.id) : this.store.insert("payRuns", { payDay, state: "draft", totals, builtAt: this.now() }, user.id);
     return { run, weeks, totals, problems: weeks.flatMap((w) => [...w.heldLines.map((l) => ({ person: w.name, kind: "challenged", ref: l.ref })), ...(w.wages.noRate && !w.wages.offPayroll ? [{ person: w.name, kind: "no pay rate" }] : [])]) };
   }
+  /** Read the run: an approved / paid run shows its LOCKED figures; a draft (or none yet) is built fresh. */
+  viewRun(user, payDay = this.week().payDay) {
+    this.mustBeOffice(user);
+    const run = this.store.find("payRuns", (r) => r.payDay === payDay)[0];
+    if (!run || run.state === "draft") return this.buildRun(user, payDay);
+    const weeks = this.staff().map((p) => this.myWeek(p.id, payDay));
+    return { run, weeks, totals: { ...run.totals, signed: weeks.filter((w) => w.signState === "accepted").length }, problems: [] };
+  }
   approveRun(user, payDay, { reason = "" } = {}) {
     this.mustBeOffice(user); const built = this.buildRun(user, payDay);
     const unsigned = built.weeks.filter((w) => w.signState !== "accepted");
