@@ -14,5 +14,25 @@ Ampy orange + blue, white cards, Day and Night. Layout from the dashboard templa
 `docs/index.html` is the copy GitHub Pages serves. After changing `prototype/index.html`, run `node scripts/build-pages.mjs` and commit both.
 Turn it on once: Settings › Pages › Source: Deploy from a branch › Branch `main`, folder `/docs` › Save.
 
+## Backend (works, made-up data)
+The same processes as the current Finance app, rebuilt from scratch — hours, overtime, leave, hour fixes, sign-off and
+challenges, job bonuses with the profit check and 30-day hold, reviews / bookings / memberships, receipts, the Thursday
+pay run (approve, lock, Xero, payslips), changed-after-payment, messages and an audit log. The list, rule by rule, with
+where each lives and which test checks it: `docs/PROCESSES.md`.
+
+```
+npm start                 # http://localhost:3100 — the API + the prototype page; made-up company seeded on first start
+npm test                  # unit tests on the rules (answers written by hand)
+npm run test:scenarios    # the Test Run: 22 scenarios through the real processes on a fresh made-up company
+```
+Pretend login = the `x-user` header (`wren`, `jo`, … or `office`). Every route is listed at the top of `server/api.js`.
+`POST /api/test-run` runs the scenarios on a running server. `PAYROLL_NOW=2026-12-02T18:00 npm start` freezes the clock
+at the seed's Wednesday evening (sign-off open).
+
+**Real numbers stay private.** `server/settings.js` holds placeholder example values (percentages, targets, rates).
+Ampy's real ones go in `server/settings.local.json`, which git ignores. `data/*.json` (the throwaway database) is ignored too.
+
+No packages to install: plain Node 20+.
+
 ## Status
-Prototype. Not the live system.
+Prototype. Not the live system. Nothing is connected to Xero, ServiceTitan, the bank or the Ampy Hub.

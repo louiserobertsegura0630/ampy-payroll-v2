@@ -1,0 +1,14 @@
+{
+  "name": "ampy-payroll-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ampy Payroll v2 prototype: clickable front end + a working backend with the same processes as Finance (made-up data only)",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.mjs",
+    "test:scenarios": "node test/scenarios.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

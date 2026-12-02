@@ -1,0 +1,53 @@
+// Ampy Test Co — a MADE-UP company for the prototype and its tests. Nobody here is real. Week Thu 26 Nov – Wed 2 Dec 2026,
+// paid Thu 3 Dec. Figures are chosen so the hand-written expected answers in test/ are easy to check by hand.
+export const TODAY = "2026-12-02T18:00"; // Wednesday 6 pm — the sign-off window is open (it opens 5 pm)
+
+export function seed(store) {
+  const who = "seed";
+  const people = [
+    { id: "wren", name: "Wren Hale", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", email: "wren@example.com", mobile: "0491 570 156" },
+    { id: "jo", name: "Jo Park", role: "Apprentice (yr 3)", trade: "Electrical", rate: 32, rank: "apprentice3", email: "jo@example.com", mobile: "0491 570 157" },
+    { id: "sam", name: "Sam Reyes", role: "HVAC Technician", trade: "HVAC", rate: 58, rank: "qualified", email: "sam@example.com", mobile: "0491 570 158" },
+    { id: "alex", name: "Alex Moss", role: "CSR (office)", trade: "Office", rate: 34, rank: "office", email: "alex@example.com", mobile: "0491 570 159", isOffice: true },
+    { id: "tilly", name: "Tilly Marsh", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", email: "tilly@example.com", mobile: "0491 570 160" },
+    { id: "office", name: "Office", role: "Admin", isAdmin: true, email: "office@example.com" },
+  ];
+  people.forEach((p) => store.insert("people", p, who));
+
+  // timesheets: Thu 26 Nov → Wed 2 Dec (Melbourne times written down)
+  const sheet = (personId, day, from, to, jobId = null) => store.insert("timesheets", { personId, from: `${day}T${from}`, to: `${day}T${to}`, jobId }, who);
+  const W = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
+  // Wren: 8.2 / 7.9 / – / – / 8.5 / 9.1 / 6.2 paid (each day one block, lunch 30 min taken off) → 39.9 h: 38 ord + 1.9 at 1.5×
+  sheet("wren", W[0], "07:00", "15:42", "j4102"); sheet("wren", W[1], "07:00", "15:24", "j4102"); sheet("wren", W[4], "07:00", "16:00", "j4088"); sheet("wren", W[5], "07:00", "16:36", "j4088"); sheet("wren", W[6], "07:00", "13:42");
+  // Jo: 7.6 × 4 + 8.4 → 38.8 h (Tue has two blocks with a 45-min gap → no lunch taken off)
+  for (const d of [W[0], W[1], W[4], W[6]]) sheet("jo", d, "07:00", "15:06", "j4088");
+  sheet("jo", W[5], "07:00", "11:00", "j4088"); sheet("jo", W[5], "11:45", "16:09", "j4088");
+  // Sam: 8 × 5 weekdays + 4 h Saturday → 40 h weekdays (38 + 2 at 1.5×) + 4 h weekend at 1.5×
+  for (const d of [W[0], W[1], W[4], W[5], W[6]]) sheet("sam", d, "07:00", "15:30", "j4110");
+  sheet("sam", W[2], "08:00", "12:00", "j4110");
+  // Alex (office): 7.6 × 5
+  for (const d of [W[0], W[1], W[4], W[5], W[6]]) sheet("alex", d, "08:30", "16:36");
+  // Tilly: 4 days of 7.6 (Thu off = approved annual leave)
+  for (const d of [W[1], W[4], W[5], W[6]]) sheet("tilly", d, "07:00", "15:06", "j4121");
+
+  // jobs (invoices): subtotal ex GST, cost = materials + labour, hours on the job per person
+  store.insert("jobs", { id: "j4102", number: "#4102", trade: "Electrical", subtotal: 4250, cost: 1000, soldById: "wren", hoursByPerson: { wren: 16.1 }, finishedOn: "2026-10-30", paidOn: "2026-11-02", recallCost: 0 }, who); // 66.5% after bonus → full; paid 2 Nov + 30 = 2 Dec → Thu 3 Dec
+  store.insert("jobs", { id: "j4088", number: "#4088", trade: "Electrical", subtotal: 3000, cost: 800, soldById: "wren", hoursByPerson: { wren: 6, jo: 2.5 }, finishedOn: "2026-10-29", paidOn: "2026-11-03", recallCost: 0 }, who); // 63.33% after bonus → 83.3% part bonus; install split 6 : 1.5 counted hours = 80 / 20
+  store.insert("jobs", { id: "j4110", number: "#4110", trade: "HVAC", subtotal: 3600, cost: 1500, soldById: "sam", hoursByPerson: { sam: 20 }, finishedOn: "2026-11-01", paidOn: "2026-11-03", recallCost: 0 }, who); // 48.3% < 50 target, above 40 floor → part
+  store.insert("jobs", { id: "j4121", number: "#4121", trade: "Electrical", subtotal: 1800, cost: 300, soldById: "tilly", hoursByPerson: { tilly: 9 }, finishedOn: "2026-11-28", paidOn: null, recallCost: 0 }, who); // not paid yet → held
+  store.insert("jobs", { id: "j4130", number: "#4130", trade: "Electrical", subtotal: 900, cost: 200, soldById: "tilly", hoursByPerson: { tilly: 3 }, finishedOn: "2026-10-28", paidOn: "2026-11-03", recallCost: 0 }, who); // under $1,000 sales minimum → install only
+
+  store.insert("reviews", { id: "rv1", stars: 5, leadTechId: "wren", officeId: "alex", state: "approved", payDay: "2026-12-03", reviewer: "Sam T." }, who);
+  store.insert("reviews", { id: "rv2", stars: 5, leadTechId: "wren", officeId: null, state: "approved", payDay: "2026-12-03", reviewer: "Pat L." }, who);
+  store.insert("reviews", { id: "rv3", stars: 4, leadTechId: "sam", officeId: null, state: "approved", payDay: "2026-12-03", reviewer: "Lee K." }, who); // 4 stars → nothing
+  store.insert("bookings", { id: "bk1", bookedById: "alex", jobNumber: "#4140", techArrived: true, payDay: "2026-12-03" }, who);
+  store.insert("bookings", { id: "bk2", bookedById: "alex", jobNumber: "#4141", techArrived: false, payDay: "2026-12-03" }, who); // cancelled before arrival → nothing
+
+  store.insert("leave", { id: "lv1", personId: "tilly", kind: "annual", from: "2026-11-26", to: "2026-11-26", partDay: false, state: "approved", decidedBy: "office" }, who);
+  store.insert("leave", { id: "lv2", personId: "jo", kind: "annual", from: "2026-12-14", to: "2026-12-14", partDay: false, state: "with office" }, who);
+  store.insert("blockedPeriods", { id: "bp1", from: "2026-12-21", to: "2027-01-08", message: "Christmas shutdown — no annual leave" }, who);
+
+  store.insert("receipts", { id: "rc1", personId: "wren", shop: "Rexel Bendigo", total: 86.4, gst: 7.85, jobNumber: "#4102", paidWith: "reimburse", state: "approved", decidedOn: "2026-11-30", decidedBy: "office" }, who);
+  store.insert("receipts", { id: "rc2", personId: "sam", shop: "BP Golden Square", total: 72.15, gst: 6.56, jobNumber: null, paidWith: "card", cardLast4: "4821", state: "filed" }, who);
+  store.insert("receipts", { id: "rc3", personId: "jo", shop: "Bunnings Epsom", total: 48.9, gst: 4.45, jobNumber: "#4088", paidWith: "reimburse", state: "with office" }, who);
+}
