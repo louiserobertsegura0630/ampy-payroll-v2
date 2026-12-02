@@ -238,6 +238,15 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   .main { padding-top: 12px; }
   .mobile-top { display: flex; }
 }
+.login { min-height: 100vh; display: grid; place-items: center; padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: linear-gradient(160deg, var(--blue-soft), var(--bg) 55%); }
+.login .box { width: min(420px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 28px 24px; display: flex; flex-direction: column; gap: 16px; }
+.login .brand { padding: 0 0 4px; }
+.login .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.login .role { border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink); padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; }
+.login .role svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--orange-ink); }
+.login .role[aria-pressed="true"] { border-color: var(--orange); background: var(--orange-soft); }
+.login .role small { font-weight: 500; color: var(--mute); font-size: var(--t-xs); }
+.login .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mobile-top { display: none; align-items: center; justify-content: flex-end; gap: 10px; }
 </style>
 
@@ -276,7 +285,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 
   // ---------- state kept in the browser (per viewer) ----------
   const KEY = "ampy-payroll-v2-proto";
-  const def = () => ({ side: "staff", me: "wren", theme: null, days: {}, sign: {}, flags: [], fixes: [], receipts: [], leave: [], approved: false, reminders: 0 });
+  const def = () => ({ user: null, side: "staff", me: "wren", theme: null, days: {}, sign: {}, flags: [], fixes: [], receipts: [], leave: [], approved: false, reminders: 0 });
   let S = def();
   try { S = { ...def(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -615,14 +624,41 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
   function setSide(side) { S.side = side; save(); go(side === "office" ? "dash" : "home"); }
   function applyTheme() { const r = document.documentElement; if (S.theme) r.setAttribute("data-theme", S.theme); document.querySelectorAll("[data-theme-pick]").forEach((b) => b.setAttribute("aria-pressed", String((S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === b.dataset.themePick))); }
+  function renderLogin() {
+    document.getElementById("app").hidden = true;
+    let role = "staff";
+    const layer = document.getElementById("layer");
+    layer.innerHTML = "";
+    const v = el(`<div class="login"><form class="box" id="loginform">
+      <div class="brand"><i aria-hidden="true"></i><span>Ampy Payroll<small>v2 prototype</small></span></div>
+      <div><h1 style="font-size:22px">Log in</h1><p class="mute" style="margin:4px 0 0">Pretend login — pick who you are. No password needed in the prototype.</p></div>
+      <div class="roles" role="group" aria-label="Who are you?"><button type="button" class="role" data-role="staff" aria-pressed="true">${I.home}Staff<small>my pay, hours, payslips</small></button><button type="button" class="role" data-role="office" aria-pressed="false">${I.grid}Office (admin)<small>pay run, sign-offs, Xero</small></button></div>
+      <div class="form"><label id="wholbl">Log in as<select id="who">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === S.me ? "selected" : ""}>${x.name} · ${x.role}</option>`).join("")}</select></label>
+      <label>Email<input type="email" id="email" value="wren@example.com" autocomplete="off"></label><label>Password<input type="password" id="pw" value="prototype" autocomplete="off"></label></div>
+      <button type="submit" class="btn primary" style="justify-content:center">${I.check} Log in</button>
+      <div class="foot"><span class="mute xs">Made-up people only.</span><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>
+    </form></div>`);
+    const who = v.querySelector("#who"), email = v.querySelector("#email");
+    const pick = (r) => { role = r; v.querySelectorAll(".role").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === r))); v.querySelector("#wholbl").hidden = r === "office"; email.value = r === "office" ? "office@example.com" : who.value + "@example.com"; };
+    v.querySelectorAll(".role").forEach((b) => (b.onclick = () => pick(b.dataset.role)));
+    who.onchange = () => (email.value = who.value + "@example.com");
+    v.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
+    v.querySelector("#loginform").onsubmit = (e) => { e.preventDefault(); S.user = { role }; if (role === "staff") S.me = who.value; S.side = role; save(); layer.innerHTML = ""; document.getElementById("app").hidden = false; go(role === "office" ? "dash" : "home"); toast(role === "office" ? "Logged in to the office panel" : "Logged in as " + PEOPLE.find((x) => x.id === S.me).name); };
+    layer.appendChild(v);
+    applyTheme();
+    window.scrollTo({ top: 0 });
+  }
   function render() {
-    const page = route(); if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
+    if (!S.user) return renderLogin();
+    let page = route(); if (S.user.role === "staff" && !PAGES.staff.some((p) => p[0] === page)) page = "home";
+    if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
+    const admin = S.user.role === "office";
     const c = counts();
     const navHtml = (list, withIcons, short = false) => list.map(([k, label, icon, sh]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${short && sh ? sh : label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "signed" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
     const nav = document.getElementById("nav");
-    nav.innerHTML = `<div class="sec">Office</div>${navHtml(PAGES.office, true)}<div class="sec">Staff</div>${navHtml(PAGES.staff, true)}<div class="sec">Support</div><button type="button" data-noop>${I.cog}<span>Settings</span></button>`;
+    nav.innerHTML = `${admin ? `<div class="sec">Office</div>${navHtml(PAGES.office, true)}<div class="sec">View as staff</div>` : `<div class="sec">Me</div>`}${navHtml(PAGES.staff, true)}<div class="sec">Support</div><button type="button" data-noop>${I.cog}<span>Settings</span></button>`;
     nav.querySelector("[data-noop]").onclick = () => toast("Settings come later in the prototype");
-    document.querySelector("[data-logout]").onclick = () => toast("Pretend log out — this prototype has no login");
+    document.querySelector("[data-logout]").onclick = () => { S.user = null; S.sign = S.sign; save(); location.hash = ""; render(); toast("Logged out"); };
     document.getElementById("tabbar").innerHTML = navHtml(PAGES[S.side], true, true);
     document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
     document.querySelectorAll("[data-side]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.side === S.side)); b.onclick = () => setSide(b.dataset.side); });
@@ -633,8 +669,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const crumbTitle = S.side === "office" ? "Payroll" : "My Pay";
     const top = el(`<div style="display:flex;flex-direction:column;gap:14px">
       <div class="bar"><label class="search">${I.search}<input type="search" placeholder="Search" aria-label="Search" id="q"></label>
-        <div class="right"><div class="seg" role="group" aria-label="Side"><button type="button" data-side="office">Admin Panel</button><button type="button" data-side="staff">User Panel</button></div><span class="icon" aria-hidden="true">${I.mail}</span><span class="icon" aria-hidden="true">${I.bell}${counts().fixes ? '<i class="dot"></i>' : ""}</span>
-          ${S.side === "staff" ? `<label class="mute" style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">OF</span><b style="font-size:14px">Office</b></span>`}</div></div>
+        <div class="right">${admin ? '<div class="seg" role="group" aria-label="Side"><button type="button" data-side="office">Admin Panel</button><button type="button" data-side="staff">User Panel</button></div>' : ""}<span class="icon" aria-hidden="true">${I.mail}</span><span class="icon" aria-hidden="true">${I.bell}${counts().fixes ? '<i class="dot"></i>' : ""}</span>
+          ${S.side === "staff" && !admin ? `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><b style="font-size:14px">${p.name}</b></span>` : S.side === "staff" ? `<label class="mute" style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">${p.name.split(" ").map((s) => s[0]).join("")}</span><select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : `<span style="display:flex;align-items:center;gap:8px"><span class="avatar" aria-hidden="true">OF</span><b style="font-size:14px">Office</b></span>`}</div></div>
       <div class="crumb"><h1>${TITLES[page]}</h1><span class="path">${I.home.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2"')} Home › <b>${crumbTitle}</b>${TITLES[page] !== crumbTitle ? ` › <b>${TITLES[page]}</b>` : ""}</span><span class="date">${TODAY}</span></div></div>`);
     top.querySelector("#q").onkeydown = (e) => { if (e.key === "Enter") toast("Search comes later in the prototype"); };
     const mt = el(`<div class="mobile-top"><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>`);
@@ -645,7 +681,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const sel = view.querySelector("#me"); if (sel) sel.onchange = () => { S.me = sel.value; save(); render(); };
     applyTheme();
     view.appendChild(el(`<p class="note">Prototype with made-up people and pay. Nothing here is connected to Xero, ServiceTitan or the bank. Your taps are remembered only in this browser. <button type="button" class="btn small" id="reset">Start again</button></p>`));
-    view.querySelector("#reset").onclick = () => { S = def(); save(); go("home"); };
+    view.querySelector("#reset").onclick = () => { S = def(); save(); location.hash = ""; render(); };
     window.scrollTo({ top: 0 });
   }
   window.addEventListener("hashchange", render);
