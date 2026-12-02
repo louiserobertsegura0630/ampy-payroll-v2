@@ -10,5 +10,9 @@ A clickable prototype of the new payroll system, built from scratch by Louise.
 ## Look
 Ampy orange + blue, white cards, Day and Night. Layout from the dashboard template (Dec 2026).
 
+## Free web address (GitHub Pages)
+`docs/index.html` is the copy GitHub Pages serves. After changing `prototype/index.html`, run `node scripts/build-pages.mjs` and commit both.
+Turn it on once: Settings › Pages › Source: Deploy from a branch › Branch `main`, folder `/docs` › Save.
+
 ## Status
 Prototype. Not the live system.

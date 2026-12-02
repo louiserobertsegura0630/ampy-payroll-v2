@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<style>:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<title>Ampy Payroll v2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Public+Sans:wght@500;600;700;800&display=swap">
+<style>
+/* Layout: sidebar + content on a computer, bottom tabs on a phone. Cards on a white (Day) / charcoal (Night) page.
+   Colours: Ampy orange + blue only, with neutral greys for text and lines. */
+:root {
+  --orange: #ff5e1e; --orange-ink: #c2410c; --orange-soft: #fff1ea;
+  --blue: #3b6fc4; --blue-ink: #1f4b8f; --blue-soft: #dce6f5;
+  --bg: #ffffff; --card: #ffffff; --soft: #f1f3f7; --line: #d9dee7;
+  --ink: #0b1220; --mute: #5b6474; --on-blue: #ffffff;
+  --good: #1f7a3f; --good-soft: #e3f3e8; --bad: #b42318; --bad-soft: #fde8e6;
+  --font-display: "Public Sans", "Inter", system-ui, sans-serif; --font-body: "Inter", system-ui, sans-serif;
+  --r: 20px; --r-sm: 12px; --gap: 16px; --pad: 20px;
+  --t-xs: 12px; --t-sm: 13px; --t-md: 15px; --t-lg: 18px; --t-stat: 26px; --t-hero: clamp(34px, 5vw, 52px);
+  --tabbar: 60px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --orange-soft: rgba(255, 94, 30, .18); --orange-ink: #ffa47f;
+  --blue: #3a68bf; --blue-ink: #8db4f5; --blue-soft: #243552;
+  --bg: #2b2b30; --card: #37373d; --soft: #323237; --line: #4a4a52;
+  --ink: #f4f4f6; --mute: #b6b6bd;
+  --good: #7fd49a; --good-soft: #1f3a2a; --bad: #ff9a8f; --bad-soft: #4a2320;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --orange-soft: rgba(255, 94, 30, .18); --orange-ink: #ffa47f;
+  --blue: #3a68bf; --blue-ink: #8db4f5; --blue-soft: #243552;
+  --bg: #2b2b30; --card: #37373d; --soft: #323237; --line: #4a4a52;
+  --ink: #f4f4f6; --mute: #b6b6bd;
+  --good: #7fd49a; --good-soft: #1f3a2a; --bad: #ff9a8f; --bad-soft: #4a2320;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--t-md); line-height: 1.4; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 24px; font-weight: 800; }
+h2 { font-size: var(--t-lg); font-weight: 700; }
+.mute { color: var(--mute); font-size: var(--t-sm); }
+.xs { font-size: var(--t-xs); }
+.num { font-variant-numeric: tabular-nums; }
+
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100%; }
+.side { background: var(--blue-ink); color: #fff; padding-block: 20px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
+:root[data-theme="dark"] .side { background: #1b2a44; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .side { background: #1b2a44; } }
+.brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; font-family: var(--font-display); font-weight: 800; font-size: 17px; }
+.brand i { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(var(--orange) 0 50%, #fff 50% 100%); display: inline-block; }
+.brand small { display: block; font-weight: 600; font-size: 11px; opacity: .75; letter-spacing: .04em; text-transform: uppercase; }
+.nav button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: #fff; text-align: left; font-weight: 600; font-size: 14px; }
+.nav button[aria-current="page"] { background: rgba(255, 255, 255, .16); }
+.nav button:hover { background: rgba(255, 255, 255, .1); }
+.nav .count { margin-left: auto; background: var(--orange); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
+.side .sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; padding: 14px 12px 4px; font-weight: 700; }
+.side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.seg { display: inline-flex; background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--blue-ink); }
+
+.main { min-width: 0; padding-block: 20px calc(var(--tabbar) + 24px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.top .who { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--orange-soft); color: var(--orange-ink); display: grid; place-items: center; font-weight: 800; font-family: var(--font-display); }
+.pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: var(--t-xs); font-weight: 700; background: var(--blue-soft); color: var(--blue-ink); }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.orange { background: var(--orange-soft); color: var(--orange-ink); }
+.note { border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 10px 14px; font-size: var(--t-sm); color: var(--mute); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--pad); min-width: 0; }
+.card h2 { color: var(--blue-ink); font-size: var(--t-md); font-weight: 800; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); grid-template-areas: "hours pay" "sign list"; gap: var(--gap); }
+.g-hours { grid-area: hours; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.g-pay { grid-area: pay; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 0; overflow: hidden; }
+.g-sign { grid-area: sign; background: var(--blue); border-color: var(--blue); color: var(--on-blue); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.g-sign h2 { color: var(--on-blue); font-size: var(--t-lg); }
+.g-sign .mute { color: rgba(255, 255, 255, .82); }
+.g-sign .pill { background: rgba(255, 255, 255, .16); color: #fff; }
+.g-list { grid-area: list; display: flex; flex-direction: column; gap: 8px; }
+.payinfo { padding: var(--pad); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.payinfo .k { color: var(--mute); font-size: var(--t-xs); font-weight: 600; }
+.payinfo .v { font-weight: 600; margin-top: -8px; }
+.curve { background: var(--blue); color: var(--on-blue); border-radius: 50% 0 0 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 28px 20px; min-width: 0; }
+.hero { font-family: var(--font-display); font-weight: 800; font-size: var(--t-hero); letter-spacing: -.02em; line-height: 1.05; overflow-wrap: anywhere; text-align: center; }
+.ring { position: relative; width: 120px; aspect-ratio: 1; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 10; }
+.ring .track { stroke: var(--soft); }
+.ring .fill { stroke: var(--orange); stroke-linecap: round; transition: stroke-dasharray .4s; }
+.ring .stat { font-size: 22px; }
+.stat { font-family: var(--font-display); font-weight: 800; font-size: var(--t-stat); letter-spacing: -.02em; }
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row .badge { width: 40px; height: 40px; border-radius: 50%; background: var(--orange-soft); color: var(--orange-ink); display: grid; place-items: center; }
+.row .badge svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row b.v { font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+.row.sub { grid-template-columns: minmax(0, 1fr) auto; }
+.row .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.row .meta b { font-weight: 600; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: var(--r-sm); padding: 10px 16px; font-weight: 700; font-size: 14px; background: var(--soft); color: var(--ink); }
+.btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.primary { background: var(--orange); color: #fff; }
+.btn.ghost { background: transparent; border-color: currentColor; }
+.btn.small { padding: 6px 12px; font-size: 13px; }
+.btn.good { background: var(--good-soft); color: var(--good); }
+.btn.bad { background: var(--bad-soft); color: var(--bad); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+
+.table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.table th, .table td { text-align: left; padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.table th { color: var(--mute); font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-top: 0; }
+.table td.r, .table th.r { text-align: right; }
+.scroll { overflow-x: auto; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap); }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.tile .k { color: var(--mute); font-size: var(--t-xs); font-weight: 700; }
+.day { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.day:first-child { border-top: 0; }
+.day .d { font-weight: 700; }
+.day .t { color: var(--mute); font-size: var(--t-sm); }
+.day .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.form { display: grid; gap: 12px; }
+.form label { display: grid; gap: 4px; font-size: var(--t-sm); font-weight: 600; color: var(--mute); }
+.form input, .form select, .form textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink); min-width: 0; width: 100%; }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.msg { padding: 10px 14px; border-radius: var(--r-sm); font-size: var(--t-sm); background: var(--blue-soft); color: var(--blue-ink); }
+.msg.good { background: var(--good-soft); color: var(--good); }
+.msg.bad { background: var(--bad-soft); color: var(--bad); }
+.sheet-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 30; }
+.sheet { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto; background: var(--card); border-radius: 24px 24px 0 0; padding-block: 16px calc(24px + env(safe-area-inset-bottom, 0px)); padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.sheet .head { display: flex; align-items: center; justify-content: space-between; }
+.sheet .x { border: 0; background: var(--soft); border-radius: 50%; width: 36px; height: 36px; font-size: 18px; }
+@media (min-width: 721px) { .sheet { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); border-radius: 24px; max-height: 85vh; } }
+.lines { display: flex; flex-direction: column; }
+.lines .l { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lines .l:first-child { border-top: 0; }
+.lines .l.pick { cursor: pointer; }
+.lines .l.pick[data-on="1"] { background: var(--orange-soft); margin: 0 -8px; padding-inline: 8px; border-radius: 8px; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + 16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 40; max-width: calc(100vw - 32px); }
+.tabbar { display: none; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal .h { font-size: 11px; color: var(--mute); text-align: center; font-weight: 700; }
+.cal .c { aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--soft); }
+.cal .c.off { background: var(--blue-soft); color: var(--blue-ink); }
+.cal .c.pend { background: var(--orange-soft); color: var(--orange-ink); font-style: italic; }
+.cal .c.blank { background: transparent; }
+.cal .c.today { outline: 2px solid var(--orange); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+@media (max-width: 720px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--blue-ink); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .tabbar button { border: 0; background: transparent; color: #fff; padding: 10px 4px 8px; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; border-top: 3px solid transparent; }
+  .tabbar button[aria-current="page"] { border-top-color: var(--orange); }
+  .tabbar button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "pay pay" "hours sign" "list list"; }
+  .g-pay { grid-template-columns: minmax(0, 1fr); }
+  .curve { border-radius: 0 0 var(--r) var(--r); }
+  .g-sign .actions { flex-direction: column; align-items: stretch; }
+  .ring { width: 116px; }
+  .ring .stat { font-size: 20px; }
+  .main { padding-top: 12px; }
+  .mobile-top { display: flex; }
+}
+.mobile-top { display: none; align-items: center; justify-content: space-between; gap: 10px; }
+.mobile-top .seg { background: var(--soft); }
+.mobile-top .seg button { color: var(--ink); }
+.mobile-top .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+</style>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="brand"><i aria-hidden="true"></i><span>Ampy Payroll<small>v2 prototype</small></span></div>
+    <nav class="nav" id="nav" aria-label="Pages"></nav>
+    <div class="foot">
+      <div class="seg" role="group" aria-label="Side"><button type="button" data-side="staff">Staff</button><button type="button" data-side="office">Office</button></div>
+      <div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap" id="view"></div></main>
+  <nav class="tabbar" id="tabbar" aria-label="Pages"></nav>
+</div>
+<div id="layer"></div>
+
+<script>
+(function () {
+  // ---------- made-up data (nobody real) ----------
+  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 8:00 am" };
+  const DAYS = ["Thu 26 Nov", "Fri 27 Nov", "Sat 28 Nov", "Sun 29 Nov", "Mon 30 Nov", "Tue 1 Dec", "Wed 2 Dec"];
+  const mk = (id, name, role, rate, hours, bonuses, moneyBack, reviews) => ({ id, name, role, rate, hours, bonuses, moneyBack, reviews });
+  const PEOPLE = [
+    mk("wren", "Wren Hale", "Electrician", 55, [8.2, 7.9, 0, 0, 8.5, 9.1, 6.2], [{ job: "#4102", kind: "Sale 5%", amt: 212.5 }, { job: "#4102", kind: "Install 5%", amt: 212.5 }, { job: "#4088", kind: "Install 2.5%", amt: 98.4 }], [{ shop: "Rexel Bendigo", amt: 86.4, job: "#4102" }], 2),
+    mk("jo", "Jo Park", "Apprentice (yr 3)", 32, [7.6, 7.6, 0, 0, 7.6, 8.4, 7.6], [{ job: "#4088", kind: "Install 2.5%", amt: 59.0 }], [], 0),
+    mk("sam", "Sam Reyes", "HVAC Technician", 58, [8.0, 8.0, 4.0, 0, 8.0, 8.0, 8.0], [{ job: "#4110", kind: "Sale 5%", amt: 180.0 }, { job: "#4110", kind: "Install 5%", amt: 180.0 }], [{ shop: "BP Golden Square", amt: 72.15, job: "—" }], 1),
+    mk("alex", "Alex Moss", "CSR (office)", 34, [7.6, 7.6, 0, 0, 7.6, 7.6, 7.6], [{ job: "7 bookings", kind: "Booking $5", amt: 35.0 }], [], 1),
+    mk("tilly", "Tilly Marsh", "Electrician", 55, [0, 7.6, 0, 0, 7.6, 7.6, 7.6], [], [], 0),
+  ];
+  const PAST = [
+    { payDay: "Thu 26 Nov", total: 2410.2, hours: 38.0, tax: 512.0 }, { payDay: "Thu 19 Nov", total: 2184.0, hours: 36.7, tax: 441.0 },
+    { payDay: "Thu 12 Nov", total: 2602.9, hours: 40.3, tax: 578.0 }, { payDay: "Thu 5 Nov", total: 2090.0, hours: 38.0, tax: 410.0 },
+  ];
+  const LEAVE = [{ day: "Mon 14 Dec", type: "Annual leave", hours: 7.6, state: "approved" }, { day: "Fri 18 Dec", type: "Annual leave", hours: 7.6, state: "with office" }];
+
+  // ---------- state kept in the browser (per viewer) ----------
+  const KEY = "ampy-payroll-v2-proto";
+  const def = () => ({ side: "staff", me: "wren", theme: null, days: {}, sign: {}, flags: [], fixes: [], receipts: [], leave: [], approved: false, reminders: 0 });
+  let S = def();
+  try { S = { ...def(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  // ---------- prototype pay rules (NOT the real award rules) ----------
+  const money = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const h1 = (n) => Number(n).toFixed(2) + " h";
+  function dayHours(p, i) { const f = S.fixes.find((x) => x.who === p.id && x.day === i && x.state === "approved"); return f ? f.hours : p.hours[i]; }
+  function week(p) {
+    const hours = p.hours.map((_, i) => dayHours(p, i));
+    const worked = hours.reduce((a, b) => a + b, 0);
+    const ord = Math.min(worked, 38), ot1 = Math.min(Math.max(worked - 38, 0), 2), ot2 = Math.max(worked - 40, 0);
+    const wages = ord * p.rate + ot1 * p.rate * 1.5 + ot2 * p.rate * 2;
+    const bonuses = p.bonuses.reduce((a, b) => a + b.amt, 0);
+    const reviews = p.reviews * 30;
+    const moneyBack = p.moneyBack.reduce((a, b) => a + b.amt, 0);
+    const total = wages + bonuses + reviews;
+    const tax = Math.round(Math.max(0, total * 0.21 - 60));
+    const sup = (wages + bonuses + reviews) * 0.12;
+    const done = hours.filter((h, i) => h > 0 && dayState(p, i) !== "waiting").length;
+    const finished = hours.map((h, i) => (h > 0 ? i : -1)).filter((i) => i >= 0).length;
+    return { hours, worked, ord, ot1, ot2, wages, bonuses, reviews, moneyBack, total, tax, sup, done, finished, net: total - tax };
+  }
+  function dayState(p, i) {
+    if (p.hours[i] === 0) return "none";
+    const f = S.fixes.find((x) => x.who === p.id && x.day === i);
+    if (f) return f.state === "with office" ? "fix sent" : f.state;
+    return S.days[p.id + ":" + i] === "ok" ? "accepted" : "waiting";
+  }
+  const me = () => PEOPLE.find((p) => p.id === S.me) || PEOPLE[0];
+  const signOf = (p) => S.sign[p.id] || { state: "open" };
+  const allSigned = () => PEOPLE.every((p) => signOf(p).state === "signed");
+
+  // ---------- small helpers ----------
+  const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const I = {
+    home: '<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+    page: '<svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>',
+    card: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>',
+    alert: '<svg viewBox="0 0 24 24"><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5a5 5 0 0 1 6 5"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
+    out: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+  };
+  const PAGES = {
+    staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
+    office: [["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people], ["fixes", "Fixes & Flags", I.alert], ["xero", "Xero", I.out]],
+  };
+  const counts = () => ({ fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
+
+  let toastT = null;
+  function toast(text) { document.querySelectorAll(".toast").forEach((t) => t.remove()); const t = el(`<div class="toast" role="status">${esc(text)}</div>`); document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
+  function sheet(title, body) {
+    const layer = document.getElementById("layer");
+    layer.innerHTML = "";
+    const scrim = el('<div class="sheet-scrim"></div>');
+    const box = el(`<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="head"><h2>${esc(title)}</h2><button type="button" class="x" aria-label="Close">×</button></div></div>`);
+    box.appendChild(body);
+    const close = () => { layer.innerHTML = ""; document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    scrim.onclick = close; box.querySelector(".x").onclick = close; document.addEventListener("keydown", onKey);
+    layer.append(scrim, box);
+    return close;
+  }
+
+  // ---------- staff: Home ----------
+  function pageHome() {
+    const p = me(), w = week(p), sg = signOf(p);
+    const pct = w.finished ? Math.round((w.done / w.finished) * 100) : 0;
+    const status = sg.state === "signed" ? '<span class="pill good">Signed off</span>' : sg.state === "flagged" ? '<span class="pill orange">Flag sent to office</span>' : '<span class="pill">Not approved yet</span>';
+    const v = el(`<div class="grid">
+      <section class="card g-hours"><h2>Hours</h2>
+        <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50" pathLength="100"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b class="stat num">${h1(w.worked)}</b></div>
+        <span class="mute">${w.done} of ${w.finished} days done</span></section>
+      <section class="card g-pay"><div class="payinfo"><h2>This Week's Pay</h2>
+        <span class="k">Pay day</span><span class="v">${WEEK.payDay}</span><span class="k">Week</span><span class="v">${WEEK.start} – ${WEEK.end}</span>${status}</div>
+        <div class="curve"><b class="hero num">${money(w.total)}</b><span class="mute" style="color: rgba(255,255,255,.85)">Before tax</span></div></section>
+      <section class="card g-sign"><h2>Sign Off Your Week</h2><span class="mute">Closes ${WEEK.closes}</span><span class="pill">${w.done} of ${w.finished} days done</span>
+        <div class="actions"><button type="button" class="btn primary" data-act="looks">${I.check} Looks Right</button><button type="button" class="btn ghost" data-act="flag">${I.alert} Flag</button></div></section>
+      <section class="card g-list"><h2>This Week</h2><div class="rows">
+        <div class="row"><span class="badge">${I.bolt}</span><span>Bonuses</span><b class="v num">${money(w.bonuses + w.reviews)}</b></div>
+        <div class="row"><span class="badge">${I.card}</span><span>Money Back</span><b class="v num">${money(w.moneyBack)}</b></div>
+        <div class="row"><span class="badge">${I.page}</span><span>Tax (estimate)</span><b class="v num">${money(w.tax)}</b></div></div></section>
+    </div>`);
+    v.querySelector('[data-act="looks"]').onclick = () => openSign(p, w);
+    v.querySelector('[data-act="flag"]').onclick = () => openFlag(p, w);
+    return [v, el('<p class="note">Prototype pay rules: first 38 h ordinary, next 2 h at 1.5×, then 2×. Tax is a rough estimate. The real award rules and Xero tax come later.</p>')];
+  }
+  function signLines(p, w) {
+    const L = [["Wages", w.wages, "wages"], ["Job bonuses", w.bonuses, "bonuses"], ["Google reviews", w.reviews, "reviews"]];
+    return L.map(([k, v, ref]) => ({ k, v, ref }));
+  }
+  function openSign(p, w) {
+    const sg = signOf(p);
+    const body = el(`<div>
+      <div class="lines">${signLines(p, w).map((l) => `<div class="l"><span>${l.k}</span><b class="num">${money(l.v)}</b></div>`).join("")}
+        <div class="l"><b>Total before tax</b><b class="num">${money(w.total)}</b></div><div class="l mute"><span>+ super</span><span class="num">${money(w.sup)}</span></div>
+        <div class="l"><span>Money back (on top)</span><b class="num">${money(w.moneyBack)}</b></div></div>
+      ${w.done < w.finished ? `<p class="msg">Your hours — ${w.finished - w.done} of ${w.finished} days still to accept or fix. Do that under Hours first.</p>` : ""}
+      ${sg.state === "signed" ? `<p class="msg good">Signed ${sg.at}. Thanks!</p>` : `<label class="form" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="happy" style="width:auto;margin-top:4px"><span>Everything here looks right and I'm happy to be paid this amount.</span></label>
+      <button type="button" class="btn primary" id="signbtn" ${w.done < w.finished ? "disabled" : ""}>${I.check} Sign &amp; send to the office</button>`}
+    </div>`);
+    const close = sheet("Sign Off Your Week", body);
+    const btn = body.querySelector("#signbtn");
+    if (btn) btn.onclick = () => { if (!body.querySelector("#happy").checked) return toast("Tick the box once everything looks right."); S.sign[p.id] = { state: "signed", at: "Wed 2 Dec 5:14 pm" }; save(); close(); toast("Signed and sent to the office ✓"); render(); };
+  }
+  function openFlag(p, w) {
+    let pick = null;
+    const lines = signLines(p, w).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + i })).filter((_, i) => p.hours[i] > 0));
+    const body = el(`<div><p class="mute">Tap the line that looks wrong, say why, and the office will reply. The rest of your week still pays on ${WEEK.payDay}.</p>
+      <div class="lines">${lines.map((l) => `<div class="l pick" data-ref="${l.ref}" tabindex="0"><span>${l.k}</span>${l.v === null ? "" : `<b class="num">${money(l.v)}</b>`}</div>`).join("")}</div>
+      <div class="form"><label>What's wrong?<textarea id="why" rows="3" placeholder="e.g. I worked until 5:30 pm on Tuesday"></textarea></label>
+      <button type="button" class="btn primary" id="send">${I.alert} Send flag to the office</button></div></div>`);
+    const close = sheet("Something's Wrong?", body);
+    body.querySelectorAll(".pick").forEach((n) => { const on = () => { pick = n.dataset.ref; body.querySelectorAll(".pick").forEach((m) => (m.dataset.on = m === n ? "1" : "0")); }; n.onclick = on; n.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); on(); } }; });
+    body.querySelector("#send").onclick = () => {
+      const why = body.querySelector("#why").value.trim();
+      if (!pick) return toast("Tap the line that's wrong first.");
+      if (why.length < 5) return toast("Say a bit more about what's wrong.");
+      S.flags.push({ who: p.id, ref: pick, line: lines.find((l) => l.ref === pick).k, why, state: "open" });
+      S.sign[p.id] = { state: "flagged" }; save(); close(); toast("Flag sent to the office"); render();
+    };
+  }
+
+  // ---------- staff: Hours ----------
+  function pageHours() {
+    const p = me(), w = week(p);
+    const v = el(`<section class="card"><h2>My Hours · ${WEEK.start} – ${WEEK.end}</h2><p class="mute">Tap Accept if a day is right, or Fix It to change it. ${w.done} of ${w.finished} days done.</p><div class="rows" id="days"></div></section>`);
+    const list = v.querySelector("#days");
+    DAYS.forEach((d, i) => {
+      const st = dayState(p, i), hrs = dayHours(p, i);
+      const fix = S.fixes.find((x) => x.who === p.id && x.day === i);
+      const pill = st === "accepted" ? '<span class="pill good">Accepted ✓</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed ✓</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? '<span class="pill">No hours</span>' : "";
+      const row = el(`<div class="day"><div><div class="d">${d}</div><div class="t">${p.hours[i] ? `${hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)} · ${h1(hrs)}` : "Day off"}${fix && fix.state === "declined" ? ` · <span class="mute">${esc(fix.reply)}</span>` : ""}</div></div><div class="acts">${pill}${st === "waiting" ? `<button type="button" class="btn small good" data-ok>Accept</button><button type="button" class="btn small" data-fix>Fix It</button>` : ""}</div></div>`);
+      const ok = row.querySelector("[data-ok]"); if (ok) ok.onclick = () => { S.days[p.id + ":" + i] = "ok"; save(); render(); };
+      const fx = row.querySelector("[data-fix]"); if (fx) fx.onclick = () => openFix(p, i);
+      list.appendChild(row);
+    });
+    return [v];
+  }
+  const endOf = (h) => { const m = Math.round(7 * 60 + h * 60 + 30); const hh = Math.floor(m / 60), mm = m % 60; return `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, "0")} ${hh >= 12 ? "pm" : "am"}`; };
+  function openFix(p, i) {
+    const body = el(`<div class="form"><div class="two"><label>Clock in<input id="in" type="time" value="07:00"></label><label>Clock out<input id="out" type="time" value="16:30"></label></div>
+      <label>Lunch (minutes)<input id="lunch" type="number" value="30" min="0" max="120"></label><label>Why?<textarea id="why" rows="2" placeholder="e.g. forgot to clock off"></textarea></label>
+      <button type="button" class="btn primary" id="send">Send fix to the office</button></div>`);
+    const close = sheet("Fix " + DAYS[i], body);
+    body.querySelector("#send").onclick = () => {
+      const [a, b] = ["in", "out"].map((id) => body.querySelector("#" + id).value.split(":").map(Number));
+      const lunch = Number(body.querySelector("#lunch").value || 0), why = body.querySelector("#why").value.trim();
+      const hours = Math.round(((b[0] * 60 + b[1] - (a[0] * 60 + a[1]) - lunch) / 60) * 100) / 100;
+      if (!(hours > 0)) return toast("Clock out must be after clock in.");
+      if (why.length < 3) return toast("Say why, so the office knows.");
+      S.fixes = S.fixes.filter((x) => !(x.who === p.id && x.day === i));
+      S.fixes.push({ who: p.id, day: i, was: p.hours[i], hours, why, state: "with office" }); save(); close(); toast("Fix sent to the office"); render();
+    };
+  }
+
+  // ---------- staff: Payslips ----------
+  function pagePayslips() {
+    const p = me(), w = week(p);
+    const rows = [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }, ...PAST];
+    let ytd = 0; const ytdList = rows.slice().reverse().map((r) => (ytd += r.total)).reverse();
+    const v = el(`<section class="card"><h2>Payslips</h2><p class="mute">Tap a week to open it. Year To Date adds up from 1 July.</p><div class="scroll"><table class="table"><thead><tr><th>Pay day</th><th class="r">Hours</th><th class="r">Before tax</th><th class="r">Tax</th><th class="r">Year to date</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-i="${i}" style="cursor:pointer"><td><b>${r.payDay}</b>${r.live ? ' <span class="pill">Not final</span>' : ""}</td><td class="r num">${h1(r.hours)}</td><td class="r num"><b>${money(r.total)}</b></td><td class="r num">${money(r.tax)}</td><td class="r num">${money(ytdList[i])}</td></tr>`).join("")}</tbody></table></div></section>`);
+    v.querySelectorAll("tr[data-i]").forEach((tr) => (tr.onclick = () => { const r = rows[Number(tr.dataset.i)]; sheet("Payslip · " + r.payDay, el(`<div class="lines"><div class="l"><span>Hours</span><b class="num">${h1(r.hours)}</b></div><div class="l"><span>Before tax</span><b class="num">${money(r.total)}</b></div><div class="l"><span>Tax</span><b class="num">− ${money(r.tax)}</b></div><div class="l"><span>Super (on top)</span><b class="num">${money(r.total * 0.12)}</b></div><div class="l"><b>Into your bank</b><b class="num">${money(r.total - r.tax)}</b></div></div>`)); }));
+    return [v];
+  }
+
+  // ---------- staff: Receipts ----------
+  function pageReceipts() {
+    const p = me();
+    const mine = [...p.moneyBack.map((r) => ({ ...r, state: "approved · paid " + WEEK.payDay })), ...S.receipts.filter((r) => r.who === p.id)];
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px"><section class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><h2>Snap A Receipt</h2><p class="mute">Take a photo, we read it, you check it, done.</p></div><button type="button" class="btn primary" id="snap">${I.card} Snap receipt</button></section>
+      <section class="card"><h2>My Receipts</h2><div class="rows">${mine.length ? mine.map((r) => `<div class="row sub"><div class="meta"><b>${esc(r.shop)}</b><span class="mute">Job ${esc(r.job)} · ${esc(r.state)}</span></div><b class="num">${money(r.amt)}</b></div>`).join("") : '<p class="mute">No receipts yet.</p>'}</div></section></div>`);
+    v.querySelector("#snap").onclick = () => {
+      const body = el(`<div class="form"><p class="msg">Prototype: no camera here. In the real app you'd take a photo and the reader fills this in.</p><label>Shop<input id="shop" value="Bunnings Epsom"></label><div class="two"><label>Total<input id="amt" type="number" step="0.01" value="48.90"></label><label>Job number<input id="job" value="#4102"></label></div><label>Who paid?<select id="paid"><option>I paid — reimburse me</option><option>Company card</option></select></label><button type="button" class="btn primary" id="send">Looks right, send</button></div>`);
+      const close = sheet("Snap A Receipt", body);
+      body.querySelector("#send").onclick = () => { S.receipts.push({ who: p.id, shop: body.querySelector("#shop").value, amt: Number(body.querySelector("#amt").value || 0), job: body.querySelector("#job").value, state: body.querySelector("#paid").value.startsWith("I paid") ? "with office" : "filed (company card)" }); save(); close(); toast("Receipt sent"); render(); };
+    };
+    return [v];
+  }
+
+  // ---------- staff: Time Off ----------
+  function pageTimeOff() {
+    const p = me();
+    const mine = [...LEAVE, ...S.leave.filter((l) => l.who === p.id)];
+    const offDays = { 14: "off", 18: "pend" }; S.leave.filter((l) => l.who === p.id).forEach((l) => (offDays[l.d] = "pend"));
+    const cells = []; for (let i = 0; i < 2; i++) cells.push('<div class="c blank"></div>');
+    for (let d = 1; d <= 31; d++) cells.push(`<div class="c ${offDays[d] || ""} ${d === 2 ? "today" : ""}">${d}</div>`);
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px"><section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>December 2026</h2><button type="button" class="btn primary small" id="ask">${I.cal} Request time off</button></div><div class="cal" style="margin-top:12px">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div><p class="mute xs" style="margin:10px 0 0">Blue = approved · Orange = with office · Outline = today</p></section>
+      <section class="card"><h2>My Requests</h2><div class="rows">${mine.map((l) => `<div class="row sub"><div class="meta"><b>${esc(l.day)}</b><span class="mute">${esc(l.type)} · ${h1(l.hours)}</span></div><span class="pill ${l.state === "approved" ? "good" : "orange"}">${esc(l.state)}</span></div>`).join("")}</div></section></div>`);
+    v.querySelector("#ask").onclick = () => {
+      const body = el(`<div class="form"><label>Day in December<input id="d" type="number" min="3" max="31" value="21"></label><label>Type<select id="t"><option>Annual leave</option><option>Sick / carer's</option><option>Unpaid</option></select></label><label>Hours<select id="h"><option value="7.6">Whole day (7.6 h)</option><option value="3.8">Half day (3.8 h)</option></select></label><button type="button" class="btn primary" id="send">Send request</button></div>`);
+      const close = sheet("Request Time Off", body);
+      body.querySelector("#send").onclick = () => { const d = Number(body.querySelector("#d").value); if (!(d >= 3 && d <= 31)) return toast("Pick a day from 3 to 31."); S.leave.push({ who: p.id, d, day: `${d} Dec`, type: body.querySelector("#t").value, hours: Number(body.querySelector("#h").value), state: "with office" }); save(); close(); toast("Request sent to the office"); render(); };
+    };
+    return [v];
+  }
+
+  // ---------- office: Pay Run ----------
+  function pagePayRun() {
+    const rows = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
+    const ok = allSigned();
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <div class="tiles"><div class="tile"><span class="k">To pay ${WEEK.payDay}</span><b class="stat num">${money(tot)}</b><span class="mute">before tax · ${PEOPLE.length} people</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(back)}</b></div><div class="tile"><span class="k">Status</span><b class="stat">${S.approved ? "Approved" : "Draft"}</b><span class="mute">${ok ? "Everyone has signed" : counts().signed + " not signed yet"}</span></div></div>
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Everyone · ${WEEK.start} – ${WEEK.end}</h2><div class="actions" style="margin:0">${S.approved ? '<span class="pill good">Approved · ready for Xero</span>' : `<button type="button" class="btn primary" id="approve" ${ok ? "" : "disabled"}>${I.check} Approve pay run</button>${ok ? "" : '<button type="button" class="btn small" id="anyway">Approve anyway…</button>'}`}</div></div>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Total</th><th>Signed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b><br><span class="mute xs">${r.p.role}</span></td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${money(r.w.wages)}</td><td class="r num">${money(r.w.bonuses + r.w.reviews)}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td></tr>`).join("")}</tbody></table></div></section></div>`);
+    const ap = v.querySelector("#approve"); if (ap) ap.onclick = () => { S.approved = true; save(); toast("Pay run approved"); render(); };
+    const an = v.querySelector("#anyway"); if (an) an.onclick = () => { const body = el(`<div class="form"><p class="msg bad">${counts().signed} people haven't signed. Approving anyway is logged with your reason.</p><label>Reason<textarea id="why" rows="2"></textarea></label><button type="button" class="btn bad" id="go">Approve anyway</button></div>`); const close = sheet("Approve Anyway?", body); body.querySelector("#go").onclick = () => { if (body.querySelector("#why").value.trim().length < 5) return toast("Write a reason first."); S.approved = true; save(); close(); toast("Approved anyway (logged)"); render(); }; };
+    return [v];
+  }
+
+  // ---------- office: Who's Signed ----------
+  function pageSigned() {
+    const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Who's Signed · closes ${WEEK.closes}</h2><button type="button" class="btn small" id="remind">Send reminder text${S.reminders ? ` (${S.reminders} sent)` : ""}</button></div><div class="rows" style="margin-top:8px">${PEOPLE.map((p) => { const sg = signOf(p), w = week(p); return `<div class="row sub"><div class="meta"><b>${p.name}</b><span class="mute">${w.done} of ${w.finished} days done · ${money(w.total)}</span></div>${sg.state === "signed" ? `<span class="pill good">Signed ${sg.at}</span>` : sg.state === "flagged" ? '<span class="pill orange">Flagged — see Fixes & Flags</span>' : '<span class="pill">Waiting</span>'}</div>`; }).join("")}</div></section>`);
+    v.querySelector("#remind").onclick = () => { S.reminders++; save(); toast(`Reminder text sent to ${counts().signed} people (pretend)`); render(); };
+    return [v];
+  }
+
+  // ---------- office: Fixes & Flags ----------
+  function pageFixes() {
+    const open = S.fixes.filter((f) => f.state === "with office"), flags = S.flags.filter((f) => f.state === "open");
+    const done = [...S.fixes.filter((f) => f.state !== "with office"), ...S.flags.filter((f) => f.state !== "open")];
+    const name = (id) => PEOPLE.find((p) => p.id === id).name;
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <section class="card"><h2>Hour Fixes To Approve (${open.length})</h2><div class="rows" id="fx">${open.length ? "" : '<p class="mute">Nothing waiting.</p>'}</div></section>
+      <section class="card"><h2>Flags To Answer (${flags.length})</h2><div class="rows" id="fl">${flags.length ? "" : '<p class="mute">Nothing waiting.</p>'}</div></section>
+      ${done.length ? `<section class="card"><h2>Decided</h2><div class="rows">${done.map((f) => `<div class="row sub"><div class="meta"><b>${name(f.who)} · ${f.day !== undefined ? DAYS[f.day] : esc(f.line)}</b><span class="mute">${esc(f.reply || "")}</span></div><span class="pill ${f.state === "approved" || f.state === "fixed" ? "good" : "bad"}">${esc(f.state)}</span></div>`).join("")}</div></section>` : ""}</div>`);
+    const fx = v.querySelector("#fx");
+    open.forEach((f) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(f.who)} · ${DAYS[f.day]}</b><span class="mute">${h1(f.was)} → <b>${h1(f.hours)}</b> · "${esc(f.why)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => { f.state = "approved"; f.reply = "Approved — paid as fixed"; save(); toast("Approved"); render(); }; row.querySelector("[data-d]").onclick = () => decide(f, "declined", "Declined — paid as clocked"); fx.appendChild(row); });
+    const fl = v.querySelector("#fl");
+    flags.forEach((f) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(f.who)} · ${esc(f.line)}</b><span class="mute">"${esc(f.why)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Fix &amp; reply</button><button type="button" class="btn small" data-k>Keep as is</button></div></div>`); row.querySelector("[data-a]").onclick = () => decide(f, "fixed", "Fixed — thanks for flagging it"); row.querySelector("[data-k]").onclick = () => decide(f, "kept as is", "Checked — it's right as shown"); fl.appendChild(row); });
+    function decide(f, state, hint) { const body = el(`<div class="form"><label>Reply to ${name(f.who)} (they get a text)<textarea id="r" rows="2">${hint}</textarea></label><button type="button" class="btn primary" id="go">Send reply</button></div>`); const close = sheet(state === "declined" ? "Decline" : "Reply", body); body.querySelector("#go").onclick = () => { f.state = state; f.reply = body.querySelector("#r").value.trim(); if (f.ref) { const p = PEOPLE.find((x) => x.id === f.who); if (!S.flags.some((g) => g.who === f.who && g.state === "open" && g !== f)) S.sign[p.id] = { state: "open" }; } save(); close(); toast("Reply sent"); render(); }; }
+    return [v];
+  }
+
+  // ---------- office: Xero ----------
+  function pageXero() {
+    const rows = PEOPLE.map((p) => ({ p, w: week(p) }));
+    const csv = ["Name,Ordinary h,OT 1.5x h,OT 2x h,Wages,Bonuses,Reviews,Money back,Super", ...rows.map(({ p, w }) => [p.name, w.ord.toFixed(2), w.ot1.toFixed(2), w.ot2.toFixed(2), w.wages.toFixed(2), w.bonuses.toFixed(2), w.reviews.toFixed(2), w.moneyBack.toFixed(2), w.sup.toFixed(2)].join(","))].join("\n");
+    const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Xero Sheet · week ending ${WEEK.end}</h2><p class="mute">${S.approved ? "Approved — copy into Xero." : "Not approved yet — figures can still change."}</p></div><button type="button" class="btn primary" id="copy" ${S.approved ? "" : "disabled"}>${I.out} Copy for Xero</button></div>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th class="r">Ordinary</th><th class="r">1.5×</th><th class="r">2×</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Reviews</th><th class="r">Money back</th><th class="r">Super</th></tr></thead><tbody>${rows.map(({ p, w }) => `<tr><td><b>${p.name}</b></td><td class="r num">${w.ord.toFixed(2)}</td><td class="r num">${w.ot1.toFixed(2)}</td><td class="r num">${w.ot2.toFixed(2)}</td><td class="r num">${money(w.wages)}</td><td class="r num">${money(w.bonuses)}</td><td class="r num">${money(w.reviews)}</td><td class="r num">${money(w.moneyBack)}</td><td class="r num">${money(w.sup)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="mute xs" style="margin:10px 0 0">Bonuses already include super — never add super on top of them.</p><textarea id="csvbox" class="mute xs" style="width:100%;margin-top:10px;font-family:monospace;height:90px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);color:var(--ink)" readonly>${esc(csv)}</textarea></section>`);
+    v.querySelector("#copy").onclick = async () => { try { await navigator.clipboard.writeText(csv); toast("Copied — paste into Xero"); } catch { v.querySelector("#csvbox").select(); toast("Select all and copy the text below"); } };
+    return [v];
+  }
+
+  // ---------- shell ----------
+  const ROUTES = { home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: pageFixes, xero: pageXero };
+  const TITLES = { home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
+  function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "payrun" : "home"; }
+  function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
+  function setSide(side) { S.side = side; save(); go(side === "office" ? "payrun" : "home"); }
+  function applyTheme() { const r = document.documentElement; if (S.theme) r.setAttribute("data-theme", S.theme); document.querySelectorAll("[data-theme-pick]").forEach((b) => b.setAttribute("aria-pressed", String((S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === b.dataset.themePick))); }
+  function render() {
+    const page = route(); if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
+    const c = counts();
+    const navHtml = (list, withIcons) => list.map(([k, label, icon]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "signed" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
+    const nav = document.getElementById("nav");
+    nav.innerHTML = `<div class="sec">Staff</div>${navHtml(PAGES.staff, false)}<div class="sec">Office</div>${navHtml(PAGES.office, false)}`;
+    document.getElementById("tabbar").innerHTML = navHtml(PAGES[S.side], true);
+    document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+    document.querySelectorAll("[data-side]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.side === S.side)); b.onclick = () => setSide(b.dataset.side); });
+    document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
+    const p = me();
+    const view = document.getElementById("view"); view.innerHTML = "";
+    const top = el(`<div class="top"><div><h1>${TITLES[page]}</h1><span class="mute">${S.side === "staff" ? `${WEEK.start} – ${WEEK.end} · paid ${WEEK.payDay}` : `Pay run ${WEEK.payDay} · ${S.approved ? "approved" : "draft"}`}</span></div><div class="who">${S.side === "staff" ? `<label class="mute">Viewing <select id="me" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">${PEOPLE.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>` : ""}<span class="avatar" aria-hidden="true">${S.side === "staff" ? p.name.split(" ").map((s) => s[0]).join("") : "OF"}</span></div></div>`);
+    const mt = el(`<div class="mobile-top"><div class="seg" role="group" aria-label="Side"><button type="button" data-side="staff">Staff</button><button type="button" data-side="office">Office</button></div><div class="seg" role="group" aria-label="Day or Night"><button type="button" data-theme-pick="light">Day</button><button type="button" data-theme-pick="dark">Night</button></div></div>`);
+    view.append(mt, top, ...ROUTES[page]());
+    view.querySelectorAll("[data-side]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.side === S.side)); b.onclick = () => setSide(b.dataset.side); });
+    view.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { S.theme = b.dataset.themePick; save(); applyTheme(); }));
+    const sel = view.querySelector("#me"); if (sel) sel.onchange = () => { S.me = sel.value; save(); render(); };
+    applyTheme();
+    view.appendChild(el(`<p class="note">Prototype with made-up people and pay. Nothing here is connected to Xero, ServiceTitan or the bank. Your taps are remembered only in this browser. <button type="button" class="btn small" id="reset">Start again</button></p>`));
+    view.querySelector("#reset").onclick = () => { S = def(); save(); go("home"); };
+    window.scrollTo({ top: 0 });
+  }
+  window.addEventListener("hashchange", render);
+  render();
+})();
+</script>
+
+</body>
+</html>
