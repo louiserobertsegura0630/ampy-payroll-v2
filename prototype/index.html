@@ -346,6 +346,42 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- staff: Home ----------
   function pageHome() {
     const p = me(), w = week(p), sg = signOf(p);
+    const status = sg.state === "signed" ? '<span class="pill good">Signed off</span>' : sg.state === "flagged" ? '<span class="pill orange">Flag sent to office</span>' : '<span class="pill">Not approved yet</span>';
+    const hist = [...PAST.slice().reverse().map((r) => ({ w: r.payDay.replace("Thu ", ""), t: r.total })), { w: "3 Dec", t: w.total, now: true }];
+    const W = 600, H = 220, L = 44, R = 12, T = 16, B = 30, min = Math.floor(Math.min(...hist.map((a) => a.t)) / 500) * 500 - 500, max = Math.ceil(Math.max(...hist.map((a) => a.t)) / 500) * 500 + 500;
+    const x = (i) => L + (i * (W - L - R)) / (hist.length - 1), y = (v) => T + ((max - v) * (H - T - B)) / (max - min);
+    const ticks = []; for (let v = min; v <= max; v += 500) ticks.push(v);
+    const pts = hist.map((a, i) => [x(i), y(a.t)]);
+    const path = pts.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
+    const parts = [["Wages", w.wages, "seg2", "var(--chart-2)"], ["Bonuses + reviews", w.bonuses + w.reviews, "seg1", "var(--chart-1)"], ["Money back", w.moneyBack, "seg3", "var(--chart-3)"]];
+    const sumParts = parts.reduce((a, q) => a + q[1], 0); let off = 0;
+    const segs = parts.map(([k, c, cls]) => { const len = (c / sumParts) * 100; const o = off; off += len; return `<circle class="${cls}" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="${Math.max(0, len - 1.5)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"></circle>`; }).join("");
+    const first = p.name.split(" ")[0];
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <div class="banner"><div><b>Welcome back, ${first}! Here's your week.</b><div class="mute">${sg.state === "signed" ? "Signed off — paid " + WEEK.payDay + "." : w.done < w.finished ? (w.finished - w.done) + " days still to accept under Hours, then sign off by " + WEEK.closes + "." : "All days done — sign off by " + WEEK.closes + "."}</div></div><div class="btns"><button type="button" class="btn small" data-act="flag">${I.alert} Flag</button><button type="button" class="btn small" style="background:var(--orange);color:#fff" data-act="looks">${I.check} Looks Right</button></div></div>
+      <div class="kpi"><div class="tile"><span class="k">This week's pay</span><b class="stat num">${money(w.total)}</b><span class="delta">before tax · paid ${WEEK.payDay}</span></div><div class="tile"><span class="k">Hours</span><b class="stat num">${h1(w.worked)}</b><span class="delta">${w.ot1 + w.ot2 ? h1(w.ot1 + w.ot2) + " overtime" : "no overtime"} · ${w.done} of ${w.finished} days done</span></div><div class="tile"><span class="k">Bonuses</span><b class="stat num">${money(w.bonuses + w.reviews)}</b><span class="delta">${p.bonuses.length} job line${p.bonuses.length === 1 ? "" : "s"} · ${p.reviews} review${p.reviews === 1 ? "" : "s"}</span></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(w.moneyBack)}</b><span class="delta">${p.moneyBack.length ? p.moneyBack.length + " receipt" + (p.moneyBack.length === 1 ? "" : "s") + " approved" : "no receipts this week"}</span></div></div>
+      <div class="filters"><span>${status}</span><span class="mute">Pay day ${WEEK.payDay} · Week ${WEEK.start} – ${WEEK.end}</span><span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="payslips">All payslips →</button></div>
+      <div class="two-col">
+        <section class="card"><h2>Pay History · before tax</h2>
+          <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your weekly pay, last 5 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(1)}k</text>`).join("")}${hist.map((a, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`).join("")}</g>
+            <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+            ${pts.map((q, i) => `<circle class="pt ${hist[i].now ? "on" : ""}" cx="${q[0]}" cy="${q[1]}" r="4"/>`).join("")}${pts.map((q, i) => `<rect class="hit" data-i="${i}" x="${q[0] - (W - L - R) / (hist.length - 1) / 2}" y="0" width="${(W - L - R) / (hist.length - 1)}" height="${H}"/>`).join("")}</svg><div class="tip" id="tip" hidden></div></div></section>
+        <section class="card"><h2>Where My Pay Comes From</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Your pay by type">${segs}<text class="mid" x="60" y="66" text-anchor="middle" style="font-size:15px">${money(sumParts).replace(/\.\d+$/, "")}</text></svg><div class="legend">${parts.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${money(c)}</b></span>`).join("")}</div></div></section>
+      </div>
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>My Days This Week</h2><button type="button" class="btn small" data-go="hours">See all</button></div>
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Day</th><th>Clocked</th><th class="r">Hours</th><th>Status</th><th>Action</th></tr></thead><tbody>${DAYS.map((d, i) => { const st = dayState(p, i), hrs = dayHours(p, i); const pill = st === "accepted" ? '<span class="pill good">Accepted</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? '<span class="pill">Day off</span>' : '<span class="pill">To check</span>'; return `<tr><td><b>${d}</b></td><td>${p.hours[i] ? (hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)) : "—"}</td><td class="r num">${p.hours[i] ? h1(hrs) : "—"}</td><td>${pill}</td><td>${st === "waiting" ? `<button type="button" class="act" data-ok="${i}">Accept</button> <button type="button" class="act" style="background:var(--soft);color:var(--ink)" data-fix="${i}">Fix It</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></section>
+    </div>`);
+    v.querySelector('[data-act="looks"]').onclick = () => openSign(p, w);
+    v.querySelector('[data-act="flag"]').onclick = () => openFlag(p, w);
+    v.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => { S.days[p.id + ":" + b.dataset.ok] = "ok"; save(); render(); }));
+    v.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => openFix(p, Number(b.dataset.fix))));
+    const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
+    v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = hist[i]; const show = () => { const box = svg.getBoundingClientRect(); tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = (pts[i][0] / W) * box.width + "px"; tip.style.top = (pts[i][1] / H) * box.height + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
+    svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
+    return [v, el('<p class="note">Prototype pay rules: first 38 h ordinary, next 2 h at 1.5×, then 2×. Tax is a rough estimate. The real award rules and Xero tax come later.</p>')];
+  }
+  function pageHomeCards() {
+    const p = me(), w = week(p), sg = signOf(p);
     const pct = w.finished ? Math.round((w.done / w.finished) * 100) : 0;
     const status = sg.state === "signed" ? '<span class="pill good">Signed off</span>' : sg.state === "flagged" ? '<span class="pill orange">Flag sent to office</span>' : '<span class="pill">Not approved yet</span>';
     const v = el(`<div class="grid">
