@@ -1,0 +1,16 @@
+# Render "Blueprint": one free web service that runs the backend and serves the prototype page at /.
+# Free plan notes: the app sleeps after ~15 minutes idle (first open takes ~30 s), and its files are not kept between
+# restarts — the throwaway JSON data resets to the made-up company each time, which is what we want for a prototype.
+services:
+  - type: web
+    name: ampy-payroll-v2
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: PAYROLL_NOW
+        value: "2026-12-02T18:00" # freeze the clock at the made-up company's Wednesday evening (sign-off open)
+      - key: NODE_VERSION
+        value: "22"

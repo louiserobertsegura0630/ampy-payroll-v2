@@ -34,5 +34,10 @@ Ampy's real ones go in `server/settings.local.json`, which git ignores. `data/*.
 
 No packages to install: plain Node 20+.
 
+## Free hosting (Render)
+`render.yaml` describes one free web service. On render.com: New › Blueprint › pick this repo › Apply. The address Render
+gives then serves the page with **Live backend** on. The free plan sleeps when idle (first open ~30 s) and keeps no files,
+so the made-up data resets to the seed on every restart.
+
 ## Status
 Prototype. Not the live system. Nothing is connected to Xero, ServiceTitan, the bank or the Ampy Hub.
