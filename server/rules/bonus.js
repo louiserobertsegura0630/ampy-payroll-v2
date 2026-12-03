@@ -74,6 +74,7 @@ export function jobBonus(job, people, s, extraCost = 0) {
   if (isLegacyJob(job.number, s)) return allMissed(`Old system job (before #${s.legacyBelowJob}) — never earns a bonus`);
   if (!job.finishedOn) return { ...base, status: "held", reason: "Not finished yet", lines: [], missed: [] };
   if (!job.paidOn) return { ...base, status: "held", reason: "Waiting — not paid in full yet (deposits don't count)", lines: [], missed: [] };
+  if (s.rulesFrom && job.paidOn < s.rulesFrom) return allMissed(`Paid before the new rules started (${s.rulesFrom}) — paid the old way`);
   const clockStart = job.finishedOn > job.paidOn ? job.finishedOn : job.paidOn;
   const holdEnds = addDays(clockStart, s.holdDays);
   let payDay = thursdayFrom(holdEnds);

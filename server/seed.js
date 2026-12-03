@@ -56,6 +56,22 @@ export function seed(store) {
   store.insert("leave", { id: "lv2", personId: "jo", kind: "annual", from: "2026-12-14", to: "2026-12-14", partDay: false, state: "with office" }, who);
   store.insert("blockedPeriods", { id: "bp1", from: "2026-12-21", to: "2027-01-08", message: "Christmas shutdown — no annual leave" }, who);
 
+  // scorecard data (made up): quotes given in the last 90 days, the office's calls, memberships sold
+  const quote = (techId, date, options, sold, value) => store.insert("quotes", { techId, date, options, sold, value: sold ? value : 0, quoted: value }, who);
+  // Wren: 10 quotes, 7 sold (70%), 40 options (4.0 a quote), sold $21,000 (average $3,000)
+  [["2026-09-14", 4, true, 3000], ["2026-09-28", 5, false, 2200], ["2026-10-06", 3, true, 2500], ["2026-10-15", 4, true, 3500], ["2026-10-27", 4, false, 1900],
+   ["2026-11-03", 4, true, 3000], ["2026-11-12", 5, true, 4000], ["2026-11-19", 3, false, 2600], ["2026-11-24", 4, true, 2000], ["2026-11-30", 4, true, 3000]].forEach((q) => quote("wren", ...q));
+  // Sam: 8 quotes, 6 sold (75%), 34 options (4.25), sold $24,000 (average $4,000)
+  [["2026-09-10", 4, true, 3600], ["2026-09-24", 4, true, 4200], ["2026-10-08", 5, false, 3100], ["2026-10-22", 4, true, 3900],
+   ["2026-11-05", 4, true, 4500], ["2026-11-16", 5, false, 2800], ["2026-11-23", 4, true, 3000], ["2026-11-30", 4, true, 4800]].forEach((q) => quote("sam", ...q));
+  // Tilly: 6 quotes, 3 sold (50%), 18 options (3.0), sold $6,400 (average $2,133.33)
+  [["2026-09-18", 3, true, 2600], ["2026-10-02", 3, false, 1500], ["2026-10-20", 2, true, 1800], ["2026-11-06", 4, false, 2900], ["2026-11-18", 3, true, 2000], ["2026-11-27", 3, false, 1700]].forEach((q) => quote("tilly", ...q));
+  // Alex (office): 20 calls in November, 18 booked (90%)
+  for (let i = 0; i < 20; i++) store.insert("calls", { csrId: "alex", date: `2026-11-${String(3 + i).padStart(2, "0")}`, booked: i !== 4 && i !== 13 }, who);
+  // memberships Wren sold in November — 10% of each payment pays from January (not in this week's pay)
+  store.insert("memberships", { id: "ms1", soldById: "wren", soldOn: "2026-11-10", amount: 33, payDay: "2027-01-07" }, who);
+  store.insert("memberships", { id: "ms2", soldById: "wren", soldOn: "2026-11-24", amount: 33, payDay: "2027-01-07" }, who);
+
   store.insert("receipts", { id: "rc1", personId: "wren", shop: "Rexel Bendigo", total: 86.4, gst: 7.85, jobNumber: "#4102", paidWith: "reimburse", state: "approved", decidedOn: "2026-11-30", decidedBy: "office" }, who);
   store.insert("receipts", { id: "rc2", personId: "sam", shop: "BP Golden Square", total: 72.15, gst: 6.56, jobNumber: null, paidWith: "card", cardLast4: "4821", state: "filed" }, who);
   store.insert("receipts", { id: "rc3", personId: "jo", shop: "Bunnings Epsom", total: 48.9, gst: 4.45, jobNumber: "#4088", paidWith: "reimburse", state: "with office" }, who);

@@ -13,7 +13,9 @@ import { jobBonus, reviewLines, membershipLine, bookingLines } from "./bonus.js"
 import { applySignOff } from "./signoff.js";
 import { taxEstimate } from "./tax.js";
 
-export const weekDaysOf = (week) => Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.UTC(...week.start.split("-").map((n, j) => (j === 1 ? Number(n) - 1 : Number(n))))); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+import { weekDaysOf } from "./weekdays.js";
+import { withLabour } from "./labour.js";
+export { weekDaysOf };
 
 /** Receipts claimed on a job go on that job's cost (ex GST — the GST is claimed back): { "#4102": 78.55 }. */
 export function receiptCostByJob(receipts = []) {
@@ -26,14 +28,16 @@ export function receiptCostByJob(receipts = []) {
 }
 
 /** Every bonus line in the company with the pay day it is due, keyed by sourceRef "<jobId>:<personId>:<kind>". */
-export function bonusBook({ jobs, people, reviews, memberships, bookings, receipts = [], settings: s }) {
+export function bonusBook({ jobs, people, reviews, memberships, bookings, receipts = [], timesheets = [], settings: s }) {
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
   const extra = receiptCostByJob(receipts);
   const due = [], held = [], missed = [], results = {};
-  for (const job of jobs) {
+  for (const job0 of jobs) {
+    const { job, labour } = withLabour(job0, timesheets, peopleById, s); // a job with `materials` gets its labour (with overtime) worked out
     const r = jobBonus(job, peopleById, s, extra[job.number] || 0);
-    results[job.id] = { ...r, receiptCost: extra[job.number] || 0 };
-    for (const l of r.lines) due.push({ ...l, ref: `${job.id}:${l.personId}:${l.kind}`, jobId: job.id, jobNumber: job.number, payDay: r.payDay, status: r.status });
+    results[job.id] = { ...r, receiptCost: extra[job.number] || 0, labour };
+    const catchUp = Boolean(s.firstPayDay && r.payDay && r.payDay < s.firstPayDay);
+    for (const l of r.lines) due.push({ ...l, ref: `${job.id}:${l.personId}:${l.kind}`, jobId: job.id, jobNumber: job.number, payDay: r.payDay, status: r.status, ...(catchUp ? { catchUp: true, note: `Catch-up — was due ${r.payDay} (before the first pay day ${s.firstPayDay}) · ${l.note}` } : {}) });
     for (const m of r.missed) missed.push({ ...m, jobId: job.id, jobNumber: job.number });
     if (r.status === "held") for (const id of r.earners) held.push({ personId: id, jobId: job.id, jobNumber: job.number, reason: r.reason, payDay: r.payDay ?? null });
   }

@@ -5,6 +5,9 @@ import { bonusBook, personWeek, lockLines, changedAfterPayment, xeroRows, xeroCs
 import { signOffState } from "./rules/signoff.js";
 import { leaveAllowed, leaveBalance, getsLeave } from "./rules/leave.js";
 import { jobBonus } from "./rules/bonus.js";
+import { closeOpenDays, shortDays } from "./rules/clockout.js";
+import { scorecard, growMyPay, teamBoardFor } from "./rules/scorecard.js";
+import { taxHolding } from "./rules/taxholding.js";
 import { hoursBetween } from "./rules/dates.js";
 import { taxEstimate } from "./rules/tax.js";
 
@@ -21,7 +24,13 @@ export class Payroll {
   mustBeSelfOrOffice(user, personId) { if (!user?.isAdmin && user?.id !== personId) throw err(403, "You can only see your own"); }
 
   // ---- the book of every bonus, with what's already paid
-  book() { const s = this.store; return bonusBook({ jobs: s.all("jobs"), people: s.all("people"), reviews: s.all("reviews"), memberships: s.all("memberships"), bookings: s.all("bookings"), receipts: s.all("receipts"), settings: this.s }); }
+  /** Timesheets as the pay rules see them: open day-clock rows closed at their proven finish ("forgot to clock out"). */
+  sheets(personId = null) {
+    const st = this.store, out = [];
+    for (const p of st.all("people")) { if (personId && p.id !== personId) continue; out.push(...closeOpenDays({ rows: st.find("timesheets", (t) => t.personId === p.id), now: this.now(), person: p, settings: this.s }).rows); }
+    return out;
+  }
+  book() { const s = this.store; return bonusBook({ jobs: s.all("jobs"), people: s.all("people"), reviews: s.all("reviews"), memberships: s.all("memberships"), bookings: s.all("bookings"), receipts: s.all("receipts"), timesheets: this.sheets(), settings: this.s }); }
   paidRefs() { const approved = new Set(this.store.find("payRuns", (r) => r.state !== "draft").map((r) => r.id)); return new Set(this.store.find("payLines", (l) => approved.has(l.runId)).map((l) => l.ref)); }
   certsFor(personId) { return this.store.find("hourFixes", (f) => f.personId === personId && f.kind === "certificate").map((f) => f.day); }
 
@@ -31,15 +40,19 @@ export class Payroll {
     const run = st.find("payRuns", (r) => r.payDay === payDay)[0];
     const signOff = st.find("signOffs", (x) => x.personId === personId && x.payDay === payDay)[0] ?? null;
     const signState = signOffState(signOff, week, this.now(), this.s);
+    const closed = closeOpenDays({ rows: st.find("timesheets", (t) => t.personId === personId), now: this.now(), person: p, settings: this.s });
     const w = personWeek({
       person: p, week, settings: this.s, book: this.book(), paidRefs: this.paidRefs(), signOff, signState,
-      timesheets: st.find("timesheets", (t) => t.personId === personId && days.includes(dayOf(t.from))),
+      timesheets: closed.rows.filter((t) => days.includes(dayOf(t.from))),
       fixes: st.find("hourFixes", (f) => f.personId === personId && f.state === "approved" && f.kind === "fix"),
       leave: st.find("leave", (l) => l.personId === personId), certs: this.certsFor(personId),
       receipts: st.all("receipts"), adjustments: st.find("changes", (c) => c.state === "adjust"),
     });
     const dayStates = days.map((day) => { const fix = st.find("hourFixes", (f) => f.personId === personId && f.day === day && f.kind === "fix").pop(); const acc = st.find("hourFixes", (f) => f.personId === personId && f.day === day && f.kind === "accept").pop(); return { day, state: fix ? fix.state : acc ? "accepted" : "waiting", fix: fix ?? null }; });
     const held = this.book().held.filter((h) => h.personId === personId), missed = this.book().missed.filter((m) => m.personId === personId);
+    const leaveDaysList = (w.leave.lines || []).map((l) => l.day);
+    w.proven = closed.proven.filter((x) => days.includes(x.day));
+    w.shortDays = shortDays({ days: w.wages.days, leaveDays: leaveDaysList, settings: this.s }).map((d) => ({ ...d, note: st.find("dayNotes", (n) => n.personId === personId && n.day === d.day).pop()?.note ?? null }));
     const locked = Boolean(run && run.state !== "draft");
     if (locked) { // an approved run never changes: read the LOCKED lines, not a fresh plan
       const mine = st.find("payLines", (l) => l.runId === run.id && l.personId === personId);
@@ -149,7 +162,7 @@ export class Payroll {
     this.mustBeOffice(user); const built = this.buildRun(user, payDay);
     const unsigned = built.weeks.filter((w) => w.signState !== "accepted");
     if (unsigned.length && reason.trim().length < 5) throw err(409, `${unsigned.length} not signed yet — approve anyway with a reason`);
-    const run = this.store.update("payRuns", built.run.id, { state: "approved", approvedAt: this.now(), approvedBy: user.id, approveAnywayReason: unsigned.length ? reason : null, snapshot: built.weeks.map((w) => ({ personId: w.personId, total: w.total, hours: w.wages.hours })) }, user.id);
+    const run = this.store.update("payRuns", built.run.id, { state: "approved", approvedAt: this.now(), approvedBy: user.id, approveAnywayReason: unsigned.length ? reason : null, snapshot: built.weeks.map((w) => ({ personId: w.personId, total: w.total, hours: w.wages.hours, tax: w.tax, superTotal: w.superTotal })) }, user.id);
     for (const l of lockLines(run, built.weeks)) this.store.insert("payLines", l, user.id);
     for (const w of built.weeks) this.message(w.personId, "payslip", `Your pay for ${payDay} is approved: ${w.total.toFixed(2)} before tax`);
     return { run, lines: this.store.find("payLines", (l) => l.runId === run.id) };
@@ -205,6 +218,23 @@ export class Payroll {
     return cards.sort((a, b) => String(b.payDay || "9").localeCompare(String(a.payDay || "9")));
   }
   archiveMissed(user, personId, jobId) { this.mustBeSelfOrOffice(user, personId); if (this.store.find("archives", (a) => a.personId === personId && a.jobId === jobId).length) return { ok: true }; return this.store.insert("archives", { personId, jobId }, user.id); }
+
+  // ---- left early: the app asks why; it never cuts pay
+  addDayNote(user, personId, { day, note }) { this.mustBeSelfOrOffice(user, personId); if (!note || note.trim().length < 3) throw err(400, "Write a few words"); return this.store.insert("dayNotes", { personId, day, note: note.trim() }, user.id); }
+
+  // ---- scorecard (pays nothing), Grow My Pay, Team Board
+  scorecard(user, personId, days = this.s.scoreDefaultDays) {
+    this.mustBeSelfOrOffice(user, personId); const d = Math.min(90, Math.max(7, Number(days) || this.s.scoreDefaultDays));
+    const st = this.store, bk = this.book();
+    return scorecard({ person: this.person(personId), days: d, today: dayOf(this.now()), quotes: st.all("quotes"), calls: st.all("calls"), jobResults: bk.results, jobs: st.all("jobs"), memberships: st.all("memberships"), settings: this.s });
+  }
+  growMyPay(user, personId, input = {}, days) { return growMyPay(this.scorecard(user, personId, days), input, this.s); }
+  teamBoard(user, days) { if (!user) throw err(401, "Log in first"); const viewer = this.store.get("people", user.id) ?? user; return teamBoardFor(viewer, this.staff().map((p) => this.scorecard({ id: p.id, isAdmin: true }, p.id, days))); }
+  setTeamBoard(user, personId, on) { this.mustBeSelfOrOffice(user, personId); if (user.id !== personId && !user.isAdmin) throw err(403, "Only you can choose this"); return this.store.update("people", personId, { teamBoard: Boolean(on) }, user.id); }
+
+  // ---- Tax Holding: after each approved pay run, how much to set aside (PAYG estimate + super owing)
+  taxHolding(user) { this.mustBeOffice(user); return taxHolding(this.store.all("payRuns"), this.store.all("setAside")); }
+  markSetAside(user, runId) { this.mustBeOffice(user); const r = this.store.get("payRuns", runId); if (!r || r.state === "draft") throw err(400, "Approve the run first"); if (this.store.find("setAside", (m) => m.runId === runId).length) return { ok: true }; return this.store.insert("setAside", { runId }, user.id); }
 
   message(personId, kind, text) { this.store.insert("messages", { personId, kind, text, channel: "text", state: "logged (prototype never sends)" }, "system"); }
 }

@@ -10,6 +10,9 @@
 //   GET  /api/xero[?payDay=]  GET /api/xero.csv   GET /api/changed-after-payment   GET /api/payslips/:person   GET /api/messages[?person=]   GET /api/audit
 //   GET  /api/bonus-cards/:person         POST /api/missed/:person/archive {jobId}   GET /api/leave-balance/:person
 //   GET  /api/recalls (office)            POST /api/jobs/:id/open-recall {reason}     POST /api/jobs/:id/release-recall {extraCost, note}
+//   POST /api/days/:person/note {day, note}   GET /api/scorecard/:person[?days=]   POST /api/scorecard/:person/team-board {on}
+//   GET  /api/grow-my-pay/:person[?accepted=&sale=&profit=&days=]   GET /api/team-board[?days=]
+//   GET  /api/tax-holding (office)        POST /api/tax-holding/:runId/set-aside
 //   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
 import { createServer } from "node:http";
@@ -49,6 +52,13 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "receipts" && b === "decide") return json(res, 200, P.decideReceipt(needUser(), a, B));
       if (r === "receipts" && a) return json(res, 200, P.submitReceipt(needUser(), a, B));
       if (r === "bonuses") { needUser(); P.mustBeSelfOrOffice(user, a); const bk = P.book(); const mine = (l) => l.personId === a; return json(res, 200, { due: bk.due.filter(mine), held: bk.held.filter(mine), missed: bk.missed.filter(mine) }); }
+      if (r === "days" && b === "note") return json(res, 200, P.addDayNote(needUser(), a, B));
+      if (r === "scorecard" && b === "team-board") return json(res, 200, P.setTeamBoard(needUser(), a, B.on));
+      if (r === "scorecard") return json(res, 200, P.scorecard(needUser(), a, q.days));
+      if (r === "grow-my-pay") return json(res, 200, P.growMyPay(needUser(), a, { quotesAcceptedPct: q.accepted != null ? Number(q.accepted) : undefined, averageSale: q.sale != null ? Number(q.sale) : undefined, profitPct: q.profit != null ? Number(q.profit) : undefined }, q.days));
+      if (r === "team-board") return json(res, 200, P.teamBoard(needUser(), q.days));
+      if (r === "tax-holding" && b === "set-aside") return json(res, 200, P.markSetAside(needUser(), a));
+      if (r === "tax-holding") return json(res, 200, P.taxHolding(needUser()));
       if (r === "bonus-cards") { needUser(); return json(res, 200, P.bonusCards(user, a, q.payDay)); }
       if (r === "missed" && b === "archive") return json(res, 200, P.archiveMissed(needUser(), a, B.jobId));
       if (r === "leave-balance") return json(res, 200, P.leaveBalance(needUser(), a));

@@ -227,7 +227,20 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .jline { display: flex; justify-content: space-between; gap: 10px; font-size: var(--t-sm); }
 .jline s { color: var(--mute); }
 .jfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t-sm); color: var(--mute); }
-.secttl { display: flex; align-items: baseline; gap: 10px; }
+.secttl { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.goal { display: flex; flex-direction: column; gap: 4px; }
+.goal .gbar { height: 6px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.goal .gbar i { display: block; height: 100%; background: var(--orange); border-radius: 999px; transition: width .6s; }
+.goal.met .gbar i { background: var(--good); }
+.slider { display: grid; gap: 6px; }
+.slider input[type=range] { width: 100%; accent-color: var(--orange); }
+.slider .lab { display: flex; justify-content: space-between; gap: 10px; font-size: var(--t-sm); }
+.grow { font-family: var(--font-display); font-weight: 800; font-size: 28px; }
+.grow.up { color: var(--good); } .grow.down { color: var(--bad); }
+.daynote { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--orange-soft); color: var(--orange-ink); font-size: var(--t-sm); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daynote.info { background: var(--blue-soft); color: var(--blue-ink); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--orange); }
 .secttl .mute { font-size: var(--t-sm); }
 /* Motion: tiles, cards and rows rise in; the line draws itself; the donut fills; numbers count up (JS). */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -251,7 +264,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   .app { grid-template-columns: minmax(0, 1fr); }
   .side { display: none; }
   .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--blue-ink); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-  .tabbar button { border: 0; background: transparent; color: #fff; padding: 10px 4px 8px; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; border-top: 3px solid transparent; }
+  .tabbar button { border: 0; background: transparent; color: #fff; padding: 10px 2px 8px; font-size: 10.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; border-top: 3px solid transparent; }
   .tabbar button[aria-current="page"] { border-top-color: var(--orange); }
   .tabbar { background: var(--side-bg); border-top: 1px solid var(--line); }
   .tabbar button { color: var(--mute); }
@@ -324,7 +337,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 
   // ---------- live backend (when this page is served by server/index.js the API is the truth; otherwise built-in data) ----------
   const DAYS_ISO = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
-  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null, cards: [], balance: null, recalls: [] };
+  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null, cards: [], balance: null, recalls: [], score: null, team: [], tax: null };
+  const SCORE = { days: 90 };
   async function api(path, body) {
     const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(API.user ? { "x-user": API.user } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j;
@@ -350,7 +364,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     for (const p of ppl) { const w = API.weeks[p.id]; PEOPLE.push({ id: p.id, name: p.name, role: p.role, rate: p.rate ?? 0, hours: w ? w.wages.days.map((d) => d.paid) : [0, 0, 0, 0, 0, 0, 0], bonuses: w ? w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).map((l) => ({ job: l.jobNumber || l.kind, kind: l.kind, amt: l.pay })) : [], moneyBack: w ? w.lines.filter((l) => l.kind === "reimbursement").map((l) => ({ shop: l.note, amt: l.pay, job: "—" })) : [], reviews: w ? w.lines.filter((l) => l.kind === "review").length : 0 }); }
     if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run, API.recalls] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run"), api("/api/recalls")]);
     const viewed = S.me && PEOPLE.some((p) => p.id === S.me) ? S.me : PEOPLE[0]?.id;
-    if (viewed) [API.cards, API.balance] = await Promise.all([api(`/api/bonus-cards/${viewed}`), api(`/api/leave-balance/${viewed}`)]);
+    if (viewed) [API.cards, API.balance, API.score, API.team] = await Promise.all([api(`/api/bonus-cards/${viewed}`), api(`/api/leave-balance/${viewed}`), api(`/api/scorecard/${viewed}?days=${SCORE.days}`), api(`/api/team-board?days=${SCORE.days}`)]);
+    if (S.user.role === "office") API.tax = await api("/api/tax-holding");
     else [API.receipts, API.leave, API.payslips] = await Promise.all([api("/api/receipts"), api("/api/leave"), api(`/api/payslips/${S.me}`)]);
   }
   /** Do a backend action, then redraw. Errors from the rules show as a toast ("Accept or fix every day first"). */
@@ -366,6 +381,17 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     { jobId: "j1950", jobNumber: "#1950", trade: "Electrical", margin: 69.17, target: 65, floor: 55, group: "missed", payDay: null, reason: "Old system job (before #2000) — never earns a bonus", lines: [], missed: [{ kind: "sales", reason: "Old system job (before #2000) — never earns a bonus" }], stage: st4(true, true, false, false, { none: true }) },
   ];
   const SAMPLE_BALANCE = { annual: 60.8, sick: 38, asAt: "2026-12-02" };
+  const RULES = { jarPct: 5, superPct: 12, target: 65, floor: 55 };
+  const mkScore = (personId, name, role, measures, basis, teamBoard = false) => ({ personId, name, role, days: 90, teamBoard, measures, met: measures.filter((m) => m.status === "met").length, of: measures.filter((m) => m.status !== "none").length, basis: { ...basis, days: 90 }, rules: RULES });
+  const G = (key, label, value, goal, unit, status, extra = {}) => ({ key, label, value, goal, unit, status, ...extra });
+  const SAMPLE_SCORES = [
+    mkScore("wren", "Wren Hale", "Electrician", [G("accepted", "Quotes accepted", 70, 70, "%", "met", { count: "7 of 10 quotes" }), G("options", "Options per quote", 4, 4, "", "met"), G("averageSale", "Average sale", 3000, 3000, "$", "met"), G("profit", "Profit after bonus", 65.16, 65, "%", "met", { count: "2 jobs" }), G("recalls", "Recalls", 0, 0, "", "met"), G("memberships", "Memberships sold (last 30 days)", 2, 8, "", "below", { note: "Target only — what hitting it gives is still to confirm" })], { quotes: 10, sold: 7, soldValue: 21000 }, true),
+    mkScore("jo", "Jo Park", "Apprentice (yr 3)", [G("accepted", "Quotes accepted", null, 70, "%", "none", { count: "0 of 0 quotes" }), G("profit", "Profit after bonus", 63.33, 65, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met")], { quotes: 0, sold: 0, soldValue: 0 }),
+    mkScore("sam", "Sam Reyes", "HVAC Technician", [G("accepted", "Quotes accepted", 75, 70, "%", "met", { count: "6 of 8 quotes" }), G("options", "Options per quote", 4.25, 4, "", "met"), G("averageSale", "Average sale", 4000, 3000, "$", "met"), G("profit", "Profit after bonus", 48.33, 65, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met"), G("memberships", "Memberships sold (last 30 days)", 0, 8, "", "below")], { quotes: 8, sold: 6, soldValue: 24000 }, true),
+    mkScore("alex", "Alex Moss", "CSR (office)", [G("booking", "Calls booked", 90, 90, "%", "met", { count: "18 of 20 calls" })], { quotes: 0, sold: 0, soldValue: 0 }),
+    mkScore("tilly", "Tilly Marsh", "Electrician", [G("accepted", "Quotes accepted", 50, 70, "%", "below", { count: "3 of 6 quotes" }), G("options", "Options per quote", 3, 4, "", "below"), G("averageSale", "Average sale", 2133.33, 3000, "$", "below"), G("profit", "Profit after bonus", 69.51, 65, "%", "met", { count: "4 jobs" }), G("recalls", "Recalls", 1, 0, "", "below"), G("memberships", "Memberships sold (last 30 days)", 0, 8, "", "below")], { quotes: 6, sold: 3, soldValue: 6400 }),
+  ];
+  const SAMPLE_TAX = { runs: [{ runId: "s1", payDay: "2026-11-26", quarter: "2026 Q4", payg: 2655.4, super: 1219.85, total: 3875.25, setAside: true, setAsideBy: "office" }, { runId: "s2", payDay: "2026-11-19", quarter: "2026 Q4", payg: 2412.1, super: 1150.3, total: 3562.4, setAside: true, setAsideBy: "office" }], quarters: [{ quarter: "2026 Q4", payg: 5067.5, super: 2370.15, total: 7437.65, notSetAside: 0 }] };
 
   // ---------- prototype pay rules (NOT the real award rules) ----------
   const money = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -422,8 +448,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     cog: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   };
   const PAGES = {
-    staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["bonuses", "Bonuses", I.bolt], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
-    office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out]],
+    staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["bonuses", "Bonuses", I.bolt], ["score", "Scorecard", I.grid, "Score"], ["payslips", "Payslips", I.page, "Slips"], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal, "Leave"]],
+    office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out], ["tax", "Tax Holding", I.page, "Tax"], ["team", "Team Board", I.people, "Team"]],
   };
   const counts = () => (API.live ? { fixes: API.fixes.filter((f) => f.state === "with office").length + API.challenges.filter((c) => c.state === "open").length + API.receipts.filter((r) => r.state === "with office").length + API.leave.filter((l) => l.state === "with office").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length } : { fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
 
@@ -552,6 +578,11 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       const row = el(`<div class="day"><div><div class="d">${d}</div><div class="t">${p.hours[i] ? `${hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)} · ${h1(hrs)}` : "Day off"}${fix && fix.state === "declined" ? ` · <span class="mute">${esc(fix.reply)}</span>` : ""}</div></div><div class="acts">${pill}${st === "waiting" ? `<button type="button" class="btn small good" data-ok>Accept</button><button type="button" class="btn small" data-fix>Fix It</button>` : ""}</div></div>`);
       const ok = row.querySelector("[data-ok]"); if (ok) ok.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[i] }, "Day accepted"); S.days[p.id + ":" + i] = "ok"; save(); render(); };
       const fx = row.querySelector("[data-fix]"); if (fx) fx.onclick = () => openFix(p, i);
+      const lw = API.live ? API.weeks[p.id] : null;
+      const pf = lw ? (lw.proven || []).find((x) => x.day === DAYS_ISO[i]) : (p.id === "tilly" && i === 4 && !S.days["tilly:4"] ? { finish: "2026-11-30T15:15", note: "Last job finished 2:40 pm + 25 min drive back + 10 min unload" } : null);
+      const sd = lw ? (lw.shortDays || []).find((x) => x.day === DAYS_ISO[i]) : (p.hours[i] > 0 && p.hours[i] < 7.6 ? { day: DAYS_ISO[i], note: (S.notes || {})[p.id + ":" + i] || null } : null);
+      if (pf) { const n = el(`<div class="daynote">${pf.finish ? `<span>Forgot to clock out? Paid to <b>${new Date(pf.finish + ":00Z").toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "UTC" })}</b> — ${esc(pf.note)}.</span>${st === "waiting" ? '<span><button type="button" class="btn small good" data-pfok>That\'s right</button> <button type="button" class="btn small" data-pffix>Correct it</button></span>' : ""}` : `<span>${esc(pf.note)}</span>`}</div>`); const a = n.querySelector("[data-pfok]"); if (a) a.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[i] }, "Confirmed"); S.days[p.id + ":" + i] = "ok"; save(); toast("Confirmed"); render(); }; const c = n.querySelector("[data-pffix]"); if (c) c.onclick = () => openFix(p, i); row.querySelector("div").appendChild(n); }
+      if (sd) { const n = el(`<div class="daynote info"><span>${sd.note ? "Your note: " + esc(sd.note) : "Left early? Tell us why — your pay isn't cut."}</span>${sd.note ? "" : '<button type="button" class="btn small" data-why>Add a note</button>'}</div>`); const w2 = n.querySelector("[data-why]"); if (w2) w2.onclick = () => { const body = el(`<div class="form"><label>Why did you finish early?<input id="nt" placeholder="e.g. dentist appointment, no more jobs"></label><button type="button" class="btn primary" id="go">Save note</button><p class="mute xs">Only so the office knows — it never changes your pay.</p></div>`); const close = sheet("Left Early — " + d, body); body.querySelector("#go").onclick = () => { const note = body.querySelector("#nt").value.trim(); if (note.length < 3) return toast("Write a few words"); if (API.live) return act(`/api/days/${p.id}/note`, { day: DAYS_ISO[i], note }, "Note saved").then((ok) => ok && close()); S.notes = { ...(S.notes || {}), [p.id + ":" + i]: note }; save(); close(); toast("Note saved"); render(); }; }; row.querySelector("div").appendChild(n); }
       list.appendChild(row);
     });
     return [v];
@@ -597,6 +628,68 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       ${archived.length ? `<details class="card"><summary><b>Archived (${archived.length})</b></summary><div class="jcards" style="margin-top:12px">${archived.map(jobCard).join("")}</div></details>` : ""}
       <p class="note">How a job bonus works: a sale jar (5%) and an install jar (5%) of the price before GST. Profit after the bonus decides how much of each jar pays — full at the target, 10% less for each point under, nothing at the floor. It pays on the first Thursday 30 days after the job is finished and paid in full.</p></div>`);
     v.querySelectorAll("[data-archive]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/missed/${me().id}/archive`, { jobId: b.dataset.archive }, "Archived"); S.archived = [...(S.archived || []), b.dataset.archive]; save(); toast("Archived"); render(); }));
+    return [v];
+  }
+
+  // ---------- staff: Scorecard (pays nothing) + Grow My Pay + Team Board ----------
+  const fmtVal = (m) => (m.value == null ? "—" : m.unit === "$" ? money(m.value).replace(/\.00$/, "") : m.unit === "%" ? m.value + "%" : String(m.value));
+  const fmtGoal = (m) => (m.unit === "$" ? money(m.goal).replace(/\.00$/, "") : m.unit === "%" ? m.goal + "%" : String(m.goal));
+  function goalTile(m) {
+    const pctOf = m.value == null ? 0 : m.key === "recalls" ? (m.value <= m.goal ? 100 : Math.max(0, 100 - m.value * 34)) : Math.min(100, Math.round((m.value / (m.goal || 1)) * 100));
+    return `<div class="tile goal ${m.status}"><span class="k">${esc(m.label)}</span><b class="stat num">${fmtVal(m)}</b><div class="gbar"><i style="width:${pctOf}%"></i></div><span class="mute xs">Goal ${m.key === "recalls" ? "0" : fmtGoal(m)}${m.count ? " · " + esc(m.count) : ""} · ${m.status === "met" ? "✓ met" : m.status === "below" ? "below goal" : "no data yet"}</span>${m.note ? `<span class="mute xs">${esc(m.note)}</span>` : ""}</div>`;
+  }
+  function growCalc(card, acc, sale, prof) {
+    const b = card.basis, r = card.rules, perYear = 365 / (b.days || 90), qYear = b.quotes * perYear;
+    const share = (p) => (p >= r.target ? 1 : p <= r.floor ? 0 : (p - r.floor) / (r.target - r.floor));
+    const curAcc = b.quotes ? b.sold / b.quotes : 0, curAvg = b.sold ? b.soldValue / b.sold : 0, curProf = card.measures.find((m) => m.key === "profit")?.value ?? r.target;
+    const pay = (a, v, p) => (qYear * a * v * (r.jarPct / 100) * share(p)) / (1 + r.superPct / 100);
+    return { now: pay(curAcc, curAvg, curProf), then: pay(acc / 100, sale, prof), curAcc: curAcc * 100, curAvg, curProf };
+  }
+  function pageScore() {
+    const p = me();
+    const card = API.live ? API.score : SAMPLE_SCORES.find((c) => c.personId === p.id) || SAMPLE_SCORES[0];
+    const team = API.live ? API.team : SAMPLE_SCORES.filter((c) => c.personId === p.id || c.teamBoard);
+    const tech = !card.measures.some((m) => m.key === "booking");
+    const g = tech && card.basis.quotes ? growCalc(card, 0, 0, 0) : null;
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <div class="filters"><span class="pill ${card.met === card.of ? "good" : ""}">${card.met} of ${card.of} goals met</span><label class="mute">Period <select id="days">${[7, 30, 60, 90].map((d) => `<option value="${d}" ${d === (API.live ? SCORE.days : 90) ? "selected" : ""}>Last ${d} days</option>`).join("")}</select></label><span class="spacer"></span><span class="mute xs">Your report card — it doesn't change your pay.</span></div>
+      <div class="tiles">${card.measures.map(goalTile).join("")}</div>
+      ${g ? `<section class="card"><h2>Grow My Pay</h2><p class="mute">Move a slider to see what it would be worth a year in sale bonuses (super taken out). Just a what-if — it never pays anything by itself.</p>
+        <div class="two-col" style="margin-top:6px"><div style="display:flex;flex-direction:column;gap:14px">
+          <div class="slider"><div class="lab"><span>Quotes accepted</span><b id="lAcc"></b></div><input type="range" id="sAcc" min="0" max="100" step="1" value="${Math.round(g.curAcc)}"></div>
+          <div class="slider"><div class="lab"><span>Average sale</span><b id="lSale"></b></div><input type="range" id="sSale" min="500" max="8000" step="100" value="${Math.round(g.curAvg / 100) * 100}"></div>
+          <div class="slider"><div class="lab"><span>Profit after bonus</span><b id="lProf"></b></div><input type="range" id="sProf" min="50" max="75" step="0.5" value="${g.curProf}"></div>
+          <button type="button" class="btn small" id="sReset" style="align-self:flex-start">Back to my numbers</button></div>
+          <div class="tile" style="justify-content:center"><span class="k">A year in sale bonuses</span><b class="stat num" id="gThen"></b><span class="grow" id="gDiff"></span><span class="mute xs" id="gNow"></span></div></div></section>` : ""}
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Team Board</h2>${S.user.role === "office" ? '<span class="mute xs">The office sees everyone</span>' : `<label class="switch"><input type="checkbox" id="tb" ${card.teamBoard ? "checked" : ""}> Show me on the Team Board</label>`}</div>
+        <p class="mute xs" style="margin:4px 0 0">Other people only see you if you switch this on.</p>
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th>${["Quotes accepted", "Average sale", "Profit after bonus", "Recalls"].map((h) => `<th class="r">${h}</th>`).join("")}</tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? fmtVal(m) : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td></tr>`; }).join("")}</tbody></table></div></section></div>`);
+    v.querySelector("#days").onchange = (e) => { if (API.live) { SCORE.days = Number(e.target.value); render(); } else toast("The built-in sample only has the last 90 days"); };
+    const tb = v.querySelector("#tb"); if (tb) tb.onchange = () => { if (API.live) return act(`/api/scorecard/${p.id}/team-board`, { on: tb.checked }, tb.checked ? "You're on the Team Board" : "You're off the Team Board"); const c = SAMPLE_SCORES.find((x) => x.personId === p.id); if (c) c.teamBoard = tb.checked; toast(tb.checked ? "You're on the Team Board" : "You're off the Team Board"); render(); };
+    if (g) {
+      const a = v.querySelector("#sAcc"), sl = v.querySelector("#sSale"), pr = v.querySelector("#sProf");
+      const upd = () => { const r = growCalc(card, Number(a.value), Number(sl.value), Number(pr.value)); const d = r.then - r.now; v.querySelector("#lAcc").textContent = a.value + "%"; v.querySelector("#lSale").textContent = money(sl.value).replace(/\.00$/, ""); v.querySelector("#lProf").textContent = pr.value + "%"; v.querySelector("#gThen").textContent = money(r.then); const gd = v.querySelector("#gDiff"); gd.textContent = (Math.abs(d) < 0.5 ? "same as now" : (d > 0 ? "+" : "−") + money(Math.abs(d)) + " a year"); gd.className = "grow " + (d > 0.5 ? "up" : d < -0.5 ? "down" : ""); v.querySelector("#gNow").textContent = "Now: about " + money(r.now) + " a year"; };
+      [a, sl, pr].forEach((x) => (x.oninput = upd));
+      v.querySelector("#sReset").onclick = () => { a.value = Math.round(g.curAcc); sl.value = Math.round(g.curAvg / 100) * 100; pr.value = g.curProf; upd(); };
+      upd();
+    }
+    return [v];
+  }
+  function pageTeam() {
+    const team = API.live ? API.team : SAMPLE_SCORES;
+    const v = el(`<section class="card"><div class="secttl"><h2>Team Board · last ${API.live ? SCORE.days : 90} days</h2><span class="mute">The office sees everyone. Each person's report card — it doesn't change pay.</span></div>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th><th class="r">Quotes accepted</th><th class="r">Options</th><th class="r">Average sale</th><th class="r">Profit</th><th class="r">Recalls</th><th class="r">Memberships</th><th class="r">Calls booked</th><th>On board</th></tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? `<span style="color:${m.status === "met" ? "var(--good)" : m.status === "below" ? "var(--bad)" : "inherit"}">${fmtVal(m)}</span>` : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("options")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td><td class="r num">${f("memberships")}</td><td class="r num">${f("booking")}</td><td>${c.teamBoard ? '<span class="pill good">Yes</span>' : '<span class="pill">No</span>'}</td></tr>`; }).join("")}</tbody></table></div></section>`);
+    return [v];
+  }
+  // ---------- office: Tax Holding ----------
+  function pageTax() {
+    const t = API.live ? API.tax : SAMPLE_TAX;
+    const q = t.quarters[0];
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      ${q ? `<div class="kpi"><div class="tile"><span class="k">${esc(q.quarter)} · tax withheld (PAYG)</span><b class="stat num">${money(q.payg)}</b><span class="delta">estimate — Xero has the real figure</span></div><div class="tile"><span class="k">${esc(q.quarter)} · super owing</span><b class="stat num">${money(q.super)}</b><span class="delta">paid to the funds each quarter</span></div><div class="tile"><span class="k">${esc(q.quarter)} · total to hold</span><b class="stat num">${money(q.total)}</b></div><div class="tile"><span class="k">Not set aside yet</span><b class="stat num">${money(q.notSetAside)}</b><span class="delta">${q.notSetAside ? "move this to the tax account" : "all set aside ✓"}</span></div></div>` : '<p class="note">Nothing yet — Tax Holding fills in once a pay run is approved.</p>'}
+      <section class="card"><h2>After Each Pay Run</h2><div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Pay day</th><th class="r">Tax withheld</th><th class="r">Super owing</th><th class="r">Set aside</th><th>Status</th></tr></thead><tbody>${t.runs.map((r) => `<tr><td><b>${fmtDay(r.payDay)}</b></td><td class="r num">${money(r.payg)}</td><td class="r num">${money(r.super)}</td><td class="r num"><b>${money(r.total)}</b></td><td>${r.setAside ? '<span class="pill good">Set aside ✓</span>' : `<button type="button" class="act" data-aside="${r.runId}">Mark set aside</button>`}</td></tr>`).join("") || '<tr><td colspan="5" class="mute">No approved pay runs yet.</td></tr>'}</tbody></table></div>
+      <p class="mute xs" style="margin:10px 0 0">Tax withheld is an estimate from the prototype's tax table; the payslip tax comes from Xero. Super = 12% on wages + the super already inside bonuses.</p></section></div>`);
+    v.querySelectorAll("[data-aside]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/tax-holding/${b.dataset.aside}/set-aside`, {}, "Marked as set aside"); toast("Marked as set aside"); }));
     return [v];
   }
 
@@ -758,8 +851,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- shell ----------
-  const ROUTES = { dash: pageDash, bonuses: pageBonuses, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
-  const TITLES = { dash: "Payroll", bonuses: "My Bonuses", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
+  const ROUTES = { dash: pageDash, bonuses: pageBonuses, score: pageScore, team: pageTeam, tax: pageTax, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
+  const TITLES = { dash: "Payroll", bonuses: "My Bonuses", score: "My Scorecard", team: "Team Board", tax: "Tax Holding", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
   function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; }
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
   function setSide(side) { S.side = side; save(); go(side === "office" ? "dash" : "home"); }

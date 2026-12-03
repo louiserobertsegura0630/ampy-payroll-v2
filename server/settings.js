@@ -16,11 +16,18 @@ export const DEFAULTS = {
   salesPct: 5, installPct: 5, minJobSubtotal: 1000, holdDays: 30, // both jars need the job to be at least $1,000 before GST
   legacyBelowJob: 2000, legacyJobNumbers: [], // old system jobs never earn (number below 2000, plus any listed here)
   membershipTargetDrop: 2.5, // a membership sold on the job lowers its profit target (and floor) by 2.5 points
+  labourOnCostPct: 0, // extra % on a tech's rate when working out a job's labour cost (0 = plain pay rate; Ed to set)
+  rulesFrom: "2026-08-13", firstPayDay: "2026-11-05", // jobs paid before rulesFrom were paid the old way; bonuses due before the first pay day are paid once, as catch-up
   superRatePct: 12, // bonuses INCLUDE super: pay = pot ÷ 1.12
   profitTargets: { Electrical: 65, HVAC: 50, Plumbing: 60, Default: 65 }, // margin AFTER the full bonus must reach this
   bonusFloorPts: 10, // under the target but within this many points → a part bonus, sliding down to $0 at the floor
   reviewAmount: 30, reviewOfficeAmount: 30, membershipPct: 10, bookingAmount: 5,
   rankWeights: { qualified: 100, apprentice4: 75, apprentice3: 60, apprentice2: 45, apprentice1: 30, office: 100 },
+  // forgot to clock out: proven finish = last job + drive back to the shed + unload (van GPS later)
+  driveBackMinutes: 25, unloadMinutes: 10,
+  // scorecard (pays nothing): goals from the 3 Dec meeting notes
+  scoreGoals: { quotesAcceptedPct: 70, optionsPerQuote: 4, averageSale: 3000, profitPct: 65, recalls: 0, bookingRatePct: 90, membershipsPerMonth: 8 },
+  scoreDefaultDays: 90,
   // sign-off
   signOffOpensDay: 3, signOffOpensTime: "17:00", signOffClosesTime: "08:00", // opens Wednesday 5 pm, closes Thursday 8 am
   // tax: a rough weekly estimate only — the real figure comes from Xero
