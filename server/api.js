@@ -8,6 +8,8 @@
 //   GET  /api/receipts[?person=]          POST /api/receipts/:person {shop,total,gst,jobNumber,paidWith}  POST /api/receipts/:id/decide {approve, reason}
 //   GET  /api/bonuses/:person             GET  /api/pay-run[?payDay=]  POST /api/pay-run/build  POST /api/pay-run/approve {reason}  POST /api/pay-run/xero-entered
 //   GET  /api/xero[?payDay=]  GET /api/xero.csv   GET /api/changed-after-payment   GET /api/payslips/:person   GET /api/messages[?person=]   GET /api/audit
+//   GET  /api/bonus-cards/:person         POST /api/missed/:person/archive {jobId}   GET /api/leave-balance/:person
+//   GET  /api/recalls (office)            POST /api/jobs/:id/open-recall {reason}     POST /api/jobs/:id/release-recall {extraCost, note}
 //   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
 import { createServer } from "node:http";
@@ -47,6 +49,12 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "receipts" && b === "decide") return json(res, 200, P.decideReceipt(needUser(), a, B));
       if (r === "receipts" && a) return json(res, 200, P.submitReceipt(needUser(), a, B));
       if (r === "bonuses") { needUser(); P.mustBeSelfOrOffice(user, a); const bk = P.book(); const mine = (l) => l.personId === a; return json(res, 200, { due: bk.due.filter(mine), held: bk.held.filter(mine), missed: bk.missed.filter(mine) }); }
+      if (r === "bonus-cards") { needUser(); return json(res, 200, P.bonusCards(user, a, q.payDay)); }
+      if (r === "missed" && b === "archive") return json(res, 200, P.archiveMissed(needUser(), a, B.jobId));
+      if (r === "leave-balance") return json(res, 200, P.leaveBalance(needUser(), a));
+      if (r === "recalls") return json(res, 200, P.recalls(needUser()));
+      if (r === "jobs" && b === "open-recall") return json(res, 200, P.openRecall(needUser(), a, B));
+      if (r === "jobs" && b === "release-recall") return json(res, 200, P.releaseRecall(needUser(), a, B));
       if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); return json(res, 200, P.viewRun(user, q.payDay)); }
       if (r === "pay-run" && a === "build") return json(res, 200, P.buildRun(needUser(), B.payDay));
       if (r === "pay-run" && a === "approve") return json(res, 200, P.approveRun(needUser(), B.payDay ?? P.week().payDay, B));

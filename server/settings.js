@@ -11,8 +11,11 @@ export const DEFAULTS = {
   publicHolidays: ["2026-12-25", "2026-12-28", "2027-01-01", "2027-01-26"],
   // leave
   leaveHoursPerDay: 7.6, annualLeaveLoadingPct: 17.5, sickCertificateAfterDays: 1,
+  annualLeaveHoursPerYear: 152, sickLeaveHoursPerYear: 76, // full-time: 4 weeks' annual leave + 10 sick days a year (accrue weekly)
   // bonuses (example values — set the real ones privately)
-  salesPct: 5, installPct: 5, minSalesSubtotal: 1000, minInstallSubtotal: 500, holdDays: 30,
+  salesPct: 5, installPct: 5, minJobSubtotal: 1000, holdDays: 30, // both jars need the job to be at least $1,000 before GST
+  legacyBelowJob: 2000, legacyJobNumbers: [], // old system jobs never earn (number below 2000, plus any listed here)
+  membershipTargetDrop: 2.5, // a membership sold on the job lowers its profit target (and floor) by 2.5 points
   superRatePct: 12, // bonuses INCLUDE super: pay = pot ÷ 1.12
   profitTargets: { Electrical: 65, HVAC: 50, Plumbing: 60, Default: 65 }, // margin AFTER the full bonus must reach this
   bonusFloorPts: 10, // under the target but within this many points → a part bonus, sliding down to $0 at the floor

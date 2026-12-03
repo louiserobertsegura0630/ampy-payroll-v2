@@ -23,7 +23,7 @@ test("Wren reads her week, accepts her days and signs off", async () => {
 });
 
 test("the office builds, approves (with a reason) and exports the run; payslips and messages appear", async () => {
-  const b = await call("/api/pay-run", "office"); assert.equal(b.body.totals.total, 10677.65);
+  const b = await call("/api/pay-run", "office"); assert.equal(b.body.totals.total, 10726.76);
   assert.equal((await call("/api/pay-run/approve", "office", {})).status, 409);
   const a = await call("/api/pay-run/approve", "office", { reason: "Everyone was told by phone" }); assert.equal(a.status, 200); assert.equal(a.body.run.state, "approved");
   const x = await fetch(base + "/api/xero.csv", { headers: { "x-user": "office" } }); assert.equal(x.headers.get("content-type"), "text/csv; charset=utf-8"); assert.equal((await x.text()).split("\n").length, 6);

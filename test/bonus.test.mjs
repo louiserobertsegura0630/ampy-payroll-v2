@@ -1,7 +1,7 @@
 // Bonus rules — answers written by hand.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobBonus, withSuper, installShares, splitCents, reviewLines, bookingLine } from "../server/rules/bonus.js";
+import { jobBonus, withSuper, installShares, splitCents, reviewLines, bookingLine, bookingLines, isNewSalesJob, isLegacyJob, targetFor } from "../server/rules/bonus.js";
 import { applySignOff, signOffState } from "../server/rules/signoff.js";
 import { taxEstimate } from "../server/rules/tax.js";
 import { DEFAULTS as S } from "../server/settings.js";
@@ -37,12 +37,33 @@ test("HVAC target is 50%: $3,600 at cost $1,500 → 48.33% → 83.3% part bonus;
   assert.equal(m.status, "missed"); assert.equal(m.margin, 34.44); assert.equal(m.lines.length, 0); assert.equal(m.missed.length, 2);
 });
 
-test("minimums and holds: $900 job → no sales pot (install $40.18 still pays); not paid → held; not finished → held", () => {
+test("minimums and holds: a $900 job earns no sale AND no install bonus ($1,000 minimum for both jars); not paid → held; not finished → held", () => {
   const r = jobBonus({ id: "j", trade: "Electrical", subtotal: 900, cost: 200, soldById: "tilly", hoursByPerson: { tilly: 3 }, finishedOn: "2026-10-28", paidOn: "2026-11-03" }, { tilly: { rank: "qualified" } }, S);
-  assert.deepEqual(r.lines.map((l) => [l.kind, l.pay]), [["install", 40.18]]);
-  assert.equal(r.missed[0].reason, "Subtotal under the $1000 sales minimum");
+  assert.equal(r.lines.length, 0); assert.equal(r.missed[0].reason, "Job under the $1000 minimum (before GST)");
   assert.equal(jobBonus({ id: "j", trade: "Electrical", subtotal: 1800, cost: 300, soldById: "tilly", hoursByPerson: { tilly: 9 }, finishedOn: "2026-11-28", paidOn: null }, { tilly: { rank: "qualified" } }, S).status, "held");
   assert.equal(jobBonus({ id: "j", trade: "Electrical", subtotal: 1800, cost: 300, soldById: "tilly", hoursByPerson: {}, finishedOn: null, paidOn: "2026-11-28" }, {}, S).reason, "Not finished yet");
+});
+
+test("meeting notes: sliding scale on a $10,000 job — profit 65% → $500, 64% → $450, 62% → $350, 60% → $250, 55% → $0", () => {
+  const jar = (m) => jobBonus({ id: "j", trade: "Electrical", subtotal: 10000, cost: 10000 - 1000 - m * 100, soldById: "wren", hoursByPerson: { wren: 8 }, finishedOn: "2026-12-03", paidOn: "2026-12-03" }, PEOPLE, S).lines.find((l) => l.kind === "sales")?.pot ?? 0;
+  assert.deepEqual([65, 64, 62, 60, 55].map(jar), [500, 450, 350, 250, 0]);
+});
+
+test("owner never, contractor no super, membership −2.5, old jobs, recall frozen", () => {
+  const people = { owner: { isOwner: true, rank: "qualified" }, wren: { rank: "qualified" }, kit: { rank: "qualified", employmentType: "contractor" } };
+  const job = { id: "j", number: "#4200", trade: "Electrical", subtotal: 2000, cost: 400, finishedOn: "2026-10-30", paidOn: "2026-11-02" };
+  const own = jobBonus({ ...job, soldById: "owner", hoursByPerson: { owner: 4, wren: 4 } }, people, S);
+  assert.deepEqual(own.lines.map((l) => [l.personId, l.kind, l.pot]), [["wren", "install", 100]]);
+  assert.deepEqual(withSuper(100, S, people.kit), { pot: 100, pay: 100, superAmount: 0 });
+  assert.deepEqual(targetFor({ trade: "Electrical", membershipSold: true }, S), { target: 62.5, floor: 52.5 });
+  assert.equal(isLegacyJob("#1999", S), true); assert.equal(isLegacyJob("#2000", S), false); assert.equal(isLegacyJob("1767A", S), true);
+  assert.equal(jobBonus({ ...job, soldById: "wren", hoursByPerson: { wren: 4 }, recallOpen: true }, people, S).reason, "Recall open — frozen until an admin releases it");
+});
+
+test("CSR bookings: new sales jobs only, once per job, owner never", () => {
+  assert.equal(isNewSalesJob("Electrical Sales"), true); assert.equal(isNewSalesJob("Electrical Install"), false); assert.equal(isNewSalesJob("HVAC Maintenance"), false); assert.equal(isNewSalesJob("Electrical Sales (Free)"), false); assert.equal(isNewSalesJob("Electrical Service"), false);
+  const lines = bookingLines([{ id: 1, bookedById: "alex", jobNumber: "#1", jobType: "Electrical Sales", techArrived: true }, { id: 2, bookedById: "alex", jobNumber: "#1", jobType: "Electrical Sales", techArrived: true }, { id: 3, bookedById: "owner", jobNumber: "#2", jobType: "Electrical Sales", techArrived: true }], S, { alex: {}, owner: { isOwner: true } });
+  assert.deepEqual(lines.map((l) => [l.personId, l.jobNumber, l.pay]), [["alex", "#1", 4.46]]);
 });
 
 test("a recall's cost counts: $3,000 at cost $800 passes alone, with a $400 recall it drops to 50% → under the floor", () => {
@@ -53,8 +74,8 @@ test("a recall's cost counts: $3,000 at cost $800 passes alone, with a $400 reca
 test("reviews: 5 stars pays $26.79 to the lead tech (+ office share); 4 stars nothing; a booking pays $4.46 only if the tech arrived", () => {
   assert.deepEqual(reviewLines({ id: "r", stars: 5, leadTechId: "wren", officeId: "alex", state: "approved" }, S).map((l) => [l.personId, l.pay, l.superAmount]), [["wren", 26.79, 3.21], ["alex", 26.79, 3.21]]);
   assert.deepEqual(reviewLines({ id: "r", stars: 4, leadTechId: "wren", state: "approved" }, S), []);
-  assert.equal(bookingLine({ bookedById: "alex", techArrived: true }, S).pay, 4.46);
-  assert.equal(bookingLine({ bookedById: "alex", techArrived: false }, S), null);
+  assert.equal(bookingLine({ bookedById: "alex", jobNumber: "#9", jobType: "Electrical Sales", techArrived: true }, S).pay, 4.46);
+  assert.equal(bookingLine({ bookedById: "alex", jobNumber: "#9", jobType: "Electrical Sales", techArrived: false }, S), null);
 });
 
 test("sign-off: a challenged line is held, the rest pays; not answered rolls bonuses but pays hours and money back", () => {

@@ -37,3 +37,37 @@ export function leaveAllowed(req, blocked = []) {
   const hit = blocked.find((b) => !(at(req.to || req.from) < at(b.from) || at(req.from) > at(b.to)));
   return hit ? { ok: false, reason: `${hit.from} – ${hit.to} · ${hit.message}` } : { ok: true };
 }
+
+/** Who gets leave and paid public holidays: employees (full-time / part-time). Contractors and casuals don't. */
+export const getsLeave = (person) => !["contractor", "casual"].includes(person?.employmentType) && !person?.offPayroll;
+
+/**
+ * Weekday public holidays in the week that the person did NOT work → paid as an ordinary day (7.6 h at their rate).
+ * Never counts toward the 38. A holiday they worked is paid at the public holiday rate in hours.js instead.
+ */
+export function publicHolidayLines({ person, weekDays, workedByDay, rate, settings: s }) {
+  if (!getsLeave(person)) return [];
+  return weekDays.filter((d) => s.publicHolidays.includes(d) && !isWeekend(d) && !(workedByDay[d] > 0))
+    .map((d) => ({ kind: "public-holiday", day: d, hours: s.leaveHoursPerDay, amount: round2(s.leaveHoursPerDay * rate) }));
+}
+
+/**
+ * Leave balance on a day: the opening balance (as at a date) + what has built up since (full-time: 152 h annual and 76 h
+ * sick a year, built up week by week) − approved leave taken since. → { annual, sick, asAt } in hours, or null (no leave).
+ */
+export function leaveBalance({ person, requests, today, settings: s }) {
+  if (!getsLeave(person)) return null;
+  const open = person.leaveOpening ?? { asAt: today, annual: 0, sick: 0 };
+  const weeks = Math.max(0, Math.floor((at(today) - at(open.asAt)) / (7 * 86400000)));
+  const taken = { annual: 0, sick: 0 };
+  for (const r of requests.filter((x) => x.personId === person.id && x.state === "approved")) {
+    const bucket = r.kind === "annual" ? "annual" : ["sick", "carers"].includes(r.kind) ? "sick" : null; if (!bucket) continue;
+    for (const d of leaveDays(r, s)) if (d.day >= open.asAt && d.day <= today) taken[bucket] += d.hours;
+  }
+  return {
+    asAt: today,
+    annual: round2(open.annual + (weeks * s.annualLeaveHoursPerYear) / 52 - taken.annual),
+    sick: round2(open.sick + (weeks * s.sickLeaveHoursPerYear) / 52 - taken.sick),
+    takenSinceOpening: { annual: round2(taken.annual), sick: round2(taken.sick) },
+  };
+}

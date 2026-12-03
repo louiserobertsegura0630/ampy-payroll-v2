@@ -5,11 +5,12 @@ export const TODAY = "2026-12-02T18:00"; // Wednesday 6 pm — the sign-off wind
 export function seed(store) {
   const who = "seed";
   const people = [
-    { id: "wren", name: "Wren Hale", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", email: "wren@example.com", mobile: "0491 570 156" },
-    { id: "jo", name: "Jo Park", role: "Apprentice (yr 3)", trade: "Electrical", rate: 32, rank: "apprentice3", email: "jo@example.com", mobile: "0491 570 157" },
-    { id: "sam", name: "Sam Reyes", role: "HVAC Technician", trade: "HVAC", rate: 58, rank: "qualified", email: "sam@example.com", mobile: "0491 570 158" },
-    { id: "alex", name: "Alex Moss", role: "CSR (office)", trade: "Office", rate: 34, rank: "office", email: "alex@example.com", mobile: "0491 570 159", isOffice: true },
-    { id: "tilly", name: "Tilly Marsh", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", email: "tilly@example.com", mobile: "0491 570 160" },
+    { id: "wren", name: "Wren Hale", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", employmentType: "full-time", email: "wren@example.com", mobile: "0491 570 156", leaveOpening: { asAt: "2026-11-26", annual: 60.8, sick: 38 } },
+    { id: "jo", name: "Jo Park", role: "Apprentice (yr 3)", trade: "Electrical", rate: 32, rank: "apprentice3", employmentType: "full-time", email: "jo@example.com", mobile: "0491 570 157", leaveOpening: { asAt: "2026-11-26", annual: 22.8, sick: 15.2 } },
+    { id: "sam", name: "Sam Reyes", role: "HVAC Technician", trade: "HVAC", rate: 58, rank: "qualified", employmentType: "full-time", email: "sam@example.com", mobile: "0491 570 158", leaveOpening: { asAt: "2026-11-26", annual: 98.8, sick: 53.2 } },
+    { id: "alex", name: "Alex Moss", role: "CSR (office)", trade: "Office", rate: 34, rank: "office", employmentType: "full-time", email: "alex@example.com", mobile: "0491 570 159", isOffice: true, leaveOpening: { asAt: "2026-11-26", annual: 41.8, sick: 30.4 } },
+    { id: "tilly", name: "Tilly Marsh", role: "Electrician", trade: "Electrical", rate: 55, rank: "qualified", employmentType: "full-time", email: "tilly@example.com", mobile: "0491 570 160", leaveOpening: { asAt: "2026-11-19", annual: 45.6, sick: 30.4 } },
+    { id: "owner", name: "Dana Cole", role: "Owner", trade: "Electrical", rank: "qualified", isOwner: true, email: "dana@example.com" }, // made up — the owner never earns a bonus and isn't in the pay run
     { id: "office", name: "Office", role: "Admin", isAdmin: true, email: "office@example.com" },
   ];
   people.forEach((p) => store.insert("people", p, who));
@@ -31,17 +32,25 @@ export function seed(store) {
   for (const d of [W[1], W[4], W[5], W[6]]) sheet("tilly", d, "07:00", "15:06", "j4121");
 
   // jobs (invoices): subtotal ex GST, cost = materials + labour, hours on the job per person
-  store.insert("jobs", { id: "j4102", number: "#4102", trade: "Electrical", subtotal: 4250, cost: 1000, soldById: "wren", hoursByPerson: { wren: 16.1 }, finishedOn: "2026-10-30", paidOn: "2026-11-02", recallCost: 0 }, who); // 66.5% after bonus → full; paid 2 Nov + 30 = 2 Dec → Thu 3 Dec
+  store.insert("jobs", { id: "j4102", number: "#4102", trade: "Electrical", subtotal: 4250, cost: 900, soldById: "wren", hoursByPerson: { wren: 16.1 }, finishedOn: "2026-10-30", paidOn: "2026-11-02", recallCost: 0 }, who); // + Wren's $86.40 receipt ($78.55 ex GST) = $978.55 cost → 66.98% after bonus → full; paid 2 Nov + 30 = 2 Dec → Thu 3 Dec
   store.insert("jobs", { id: "j4088", number: "#4088", trade: "Electrical", subtotal: 3000, cost: 800, soldById: "wren", hoursByPerson: { wren: 6, jo: 2.5 }, finishedOn: "2026-10-29", paidOn: "2026-11-03", recallCost: 0 }, who); // 63.33% after bonus → 83.3% part bonus; install split 6 : 1.5 counted hours = 80 / 20
   store.insert("jobs", { id: "j4110", number: "#4110", trade: "HVAC", subtotal: 3600, cost: 1500, soldById: "sam", hoursByPerson: { sam: 20 }, finishedOn: "2026-11-01", paidOn: "2026-11-03", recallCost: 0 }, who); // 48.3% < 50 target, above 40 floor → part
   store.insert("jobs", { id: "j4121", number: "#4121", trade: "Electrical", subtotal: 1800, cost: 300, soldById: "tilly", hoursByPerson: { tilly: 9 }, finishedOn: "2026-11-28", paidOn: null, recallCost: 0 }, who); // not paid yet → held
   store.insert("jobs", { id: "j4130", number: "#4130", trade: "Electrical", subtotal: 900, cost: 200, soldById: "tilly", hoursByPerson: { tilly: 3 }, finishedOn: "2026-10-28", paidOn: "2026-11-03", recallCost: 0 }, who); // under $1,000 sales minimum → install only
 
+  store.insert("jobs", { id: "j1950", number: "#1950", trade: "Electrical", subtotal: 2400, cost: 500, soldById: "wren", hoursByPerson: { wren: 6 }, finishedOn: "2026-10-20", paidOn: "2026-10-22", recallCost: 0 }, who); // old system job (below #2000) → never earns
+  store.insert("jobs", { id: "j4155", number: "#4155", trade: "Electrical", subtotal: 2600, cost: 600, soldById: "tilly", hoursByPerson: { tilly: 8 }, finishedOn: "2026-10-15", paidOn: "2026-10-16", recallCost: 0, recallOpen: true, recallReason: "Smoke alarm chirping again" }, who); // 30 days long over, but a recall is open → frozen
+  store.insert("jobs", { id: "j4170", number: "#4170", trade: "Electrical", subtotal: 2000, cost: 400, soldById: "owner", hoursByPerson: { owner: 4, tilly: 4 }, finishedOn: "2026-10-30", paidOn: "2026-11-02", recallCost: 0 }, who); // owner sold + worked → no sale jar for anyone; Tilly gets the whole install jar
+
   store.insert("reviews", { id: "rv1", stars: 5, leadTechId: "wren", officeId: "alex", state: "approved", payDay: "2026-12-03", reviewer: "Sam T." }, who);
   store.insert("reviews", { id: "rv2", stars: 5, leadTechId: "wren", officeId: null, state: "approved", payDay: "2026-12-03", reviewer: "Pat L." }, who);
   store.insert("reviews", { id: "rv3", stars: 4, leadTechId: "sam", officeId: null, state: "approved", payDay: "2026-12-03", reviewer: "Lee K." }, who); // 4 stars → nothing
-  store.insert("bookings", { id: "bk1", bookedById: "alex", jobNumber: "#4140", techArrived: true, payDay: "2026-12-03" }, who);
-  store.insert("bookings", { id: "bk2", bookedById: "alex", jobNumber: "#4141", techArrived: false, payDay: "2026-12-03" }, who); // cancelled before arrival → nothing
+  store.insert("bookings", { id: "bk1", bookedById: "alex", jobNumber: "#4140", jobType: "Electrical Sales", techArrived: true, payDay: "2026-12-03" }, who); // new sales job → $5
+  store.insert("bookings", { id: "bk2", bookedById: "alex", jobNumber: "#4141", jobType: "Electrical Sales", techArrived: false, payDay: "2026-12-03" }, who); // cancelled before arrival → nothing
+  store.insert("bookings", { id: "bk3", bookedById: "alex", jobNumber: "#4142", jobType: "Electrical Install", techArrived: true, payDay: "2026-12-03" }, who); // install → nothing
+  store.insert("bookings", { id: "bk4", bookedById: "alex", jobNumber: "#4140", jobType: "Electrical Sales", techArrived: true, payDay: "2026-12-03" }, who); // same job booked again → nothing (once per job)
+  store.insert("bookings", { id: "bk5", bookedById: "alex", jobNumber: "#4143", jobType: "Electrical Sales (Free)", techArrived: true, payDay: "2026-12-03" }, who); // "(Free)" → nothing
+  store.insert("bookings", { id: "bk6", bookedById: "owner", jobNumber: "#4144", jobType: "HVAC Sales", techArrived: true, payDay: "2026-12-03" }, who); // owner → never
 
   store.insert("leave", { id: "lv1", personId: "tilly", kind: "annual", from: "2026-11-26", to: "2026-11-26", partDay: false, state: "approved", decidedBy: "office" }, who);
   store.insert("leave", { id: "lv2", personId: "jo", kind: "annual", from: "2026-12-14", to: "2026-12-14", partDay: false, state: "with office" }, who);

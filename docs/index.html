@@ -213,6 +213,22 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .cal .c.pend { background: var(--orange-soft); color: var(--orange-ink); font-style: italic; }
 .cal .c.blank { background: transparent; }
 .cal .c.today { outline: 2px solid var(--orange); }
+.jcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap); }
+.jcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.jcard .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.jcard .top b { font-family: var(--font-display); font-size: var(--t-md); }
+.jcard .amt { font-family: var(--font-display); font-weight: 800; font-size: 20px; white-space: nowrap; }
+.stage { display: flex; flex-wrap: wrap; gap: 6px; }
+.stage .st { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: var(--soft); color: var(--mute); }
+.stage .st.done { background: var(--good-soft); color: var(--good); }
+.stage .st.cur { background: var(--blue-soft); color: var(--blue-ink); }
+.stage .st.blocked { background: var(--orange-soft); color: var(--orange-ink); }
+.stage .st.none { background: var(--bad-soft); color: var(--bad); }
+.jline { display: flex; justify-content: space-between; gap: 10px; font-size: var(--t-sm); }
+.jline s { color: var(--mute); }
+.jfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t-sm); color: var(--mute); }
+.secttl { display: flex; align-items: baseline; gap: 10px; }
+.secttl .mute { font-size: var(--t-sm); }
 /* Motion: tiles, cards and rows rise in; the line draws itself; the donut fills; numbers count up (JS). */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -308,7 +324,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 
   // ---------- live backend (when this page is served by server/index.js the API is the truth; otherwise built-in data) ----------
   const DAYS_ISO = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
-  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null };
+  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null, cards: [], balance: null, recalls: [] };
   async function api(path, body) {
     const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(API.user ? { "x-user": API.user } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j;
@@ -332,12 +348,24 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     API.weeks = Object.fromEntries(weeks.map((w) => [w.personId, w]));
     PEOPLE.length = 0;
     for (const p of ppl) { const w = API.weeks[p.id]; PEOPLE.push({ id: p.id, name: p.name, role: p.role, rate: p.rate ?? 0, hours: w ? w.wages.days.map((d) => d.paid) : [0, 0, 0, 0, 0, 0, 0], bonuses: w ? w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).map((l) => ({ job: l.jobNumber || l.kind, kind: l.kind, amt: l.pay })) : [], moneyBack: w ? w.lines.filter((l) => l.kind === "reimbursement").map((l) => ({ shop: l.note, amt: l.pay, job: "—" })) : [], reviews: w ? w.lines.filter((l) => l.kind === "review").length : 0 }); }
-    if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run")]);
+    if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run, API.recalls] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run"), api("/api/recalls")]);
+    const viewed = S.me && PEOPLE.some((p) => p.id === S.me) ? S.me : PEOPLE[0]?.id;
+    if (viewed) [API.cards, API.balance] = await Promise.all([api(`/api/bonus-cards/${viewed}`), api(`/api/leave-balance/${viewed}`)]);
     else [API.receipts, API.leave, API.payslips] = await Promise.all([api("/api/receipts"), api("/api/leave"), api(`/api/payslips/${S.me}`)]);
   }
   /** Do a backend action, then redraw. Errors from the rules show as a toast ("Accept or fix every day first"). */
   async function act(path, body, okText) { try { await api(path, body); if (okText) toast(okText); await render(); return true; } catch (e) { toast(e.message); return false; } }
   const approved = () => (API.live ? Boolean(API.run && API.run.run.state !== "draft") : S.approved);
+
+  const st4 = (f, p, h, b, extra = {}) => [{ key: "finished", label: "Job Finished", done: f }, { key: "paid", label: "Customer Paid", done: p }, { key: "hold", label: extra.recall ? "Recall Open" : "30-Day Hold", done: h, detail: extra.recall ? "frozen" : extra.ends ? "ends " + extra.ends : null, blocked: Boolean(extra.recall) }, { key: "bonus", label: "Bonus Paid", done: b, detail: extra.pays ? "pays " + extra.pays : null, none: Boolean(extra.none) }].map((x, i, a) => ({ ...x, current: i === a.findIndex((y) => !y.done) }));
+  const SAMPLE_CARDS = [
+    { jobId: "j4102", jobNumber: "#4102", trade: "Electrical", margin: 66.98, target: 65, floor: 55, share: 1, group: "this-week", payDay: "2026-12-03", reason: "Electrical · needs 65% after bonus · this job 66.98% ✓", receiptCost: 78.55, lines: [{ kind: "sales", fullPot: 212.5, pot: 212.5, pay: 189.73 }, { kind: "install", fullPot: 212.5, pot: 212.5, pay: 189.73 }], missed: [], stage: st4(true, true, true, false, { pays: "2026-12-03" }) },
+    { jobId: "j4088", jobNumber: "#4088", trade: "Electrical", margin: 63.33, target: 65, floor: 55, share: 0.833, group: "this-week", payDay: "2026-12-03", reason: "Profit 63.33% — 1.67 under 65%, so 83% of the jar", lines: [{ kind: "sales", fullPot: 150, pot: 124.95, pay: 111.56 }, { kind: "install", fullPot: 120, pot: 99.96, pay: 89.25, sharePct: 80 }], missed: [], stage: st4(true, true, true, false, { pays: "2026-12-03" }) },
+    { jobId: "j4121", jobNumber: "#4121", trade: "Electrical", margin: 73.33, target: 65, floor: 55, share: 1, group: "held", payDay: "2026-12-31", reason: "Electrical · needs 65% after bonus · this job 73.33% ✓", lines: [{ kind: "sales", fullPot: 90, pot: 90, pay: 80.36 }, { kind: "install", fullPot: 90, pot: 90, pay: 80.36 }], missed: [], stage: st4(true, true, false, false, { ends: "2026-12-30", pays: "2026-12-31" }) },
+    { jobId: "j4155", jobNumber: "#4155", trade: "Electrical", margin: 66.92, target: 65, floor: 55, group: "held", payDay: "2026-11-19", reason: "Recall open — frozen until an admin releases it", recallOpen: true, lines: [], missed: [], stage: st4(true, true, false, false, { recall: true }) },
+    { jobId: "j1950", jobNumber: "#1950", trade: "Electrical", margin: 69.17, target: 65, floor: 55, group: "missed", payDay: null, reason: "Old system job (before #2000) — never earns a bonus", lines: [], missed: [{ kind: "sales", reason: "Old system job (before #2000) — never earns a bonus" }], stage: st4(true, true, false, false, { none: true }) },
+  ];
+  const SAMPLE_BALANCE = { annual: 60.8, sick: 38, asAt: "2026-12-02" };
 
   // ---------- prototype pay rules (NOT the real award rules) ----------
   const money = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -394,7 +422,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     cog: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   };
   const PAGES = {
-    staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
+    staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["bonuses", "Bonuses", I.bolt], ["payslips", "Payslips", I.page], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal]],
     office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out]],
   };
   const counts = () => (API.live ? { fixes: API.fixes.filter((f) => f.state === "with office").length + API.challenges.filter((c) => c.state === "open").length + API.receipts.filter((r) => r.state === "with office").length + API.leave.filter((l) => l.state === "with office").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length } : { fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
@@ -546,6 +574,32 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     };
   }
 
+  // ---------- staff: Bonuses — one card per job (sale + install together), stage tracker, "was / now", Held with dates, Missed folder ----------
+  const fmtDay = (iso) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "");
+  const KIND = { sales: "Sale 5%", install: "Install 5%" };
+  function jobCard(c) {
+    const total = c.lines.reduce((a, l) => a + l.pot, 0), toYou = c.lines.reduce((a, l) => a + l.pay, 0);
+    const stage = c.stage.map((x) => `<span class="st ${x.done ? "done" : x.none && x.current ? "none" : x.blocked ? "blocked" : x.current ? "cur" : ""}">${x.done ? "✓ " : ""}${esc(x.label)}${x.detail && !x.done ? " · " + esc(x.detail.replace(/(\d{4}-\d{2}-\d{2})/, (m) => fmtDay(m))) : ""}</span>`).join("");
+    const lines = c.lines.map((l) => `<div class="jline"><span>${KIND[l.kind] || l.kind}${l.sharePct && l.sharePct < 100 ? ` · your ${Math.round(l.sharePct)}%` : ""}</span><span class="num">${l.fullPot && l.pot < l.fullPot - 0.004 ? `<s>was ${money(l.fullPot)}</s> now ` : ""}<b>${money(l.pot)}</b></span></div>`).join("");
+    const foot = c.group === "missed" || c.group === "archived" ? `<span>${esc(c.reason)}</span>${c.group === "missed" ? `<button type="button" class="btn small" data-archive="${c.jobId}">Archive</button>` : ""}` : c.recallOpen ? `<span>${esc(c.reason)}</span>` : `<span>Profit ${c.margin}% · target ${c.target}%${c.receiptCost ? ` · receipts ${money(c.receiptCost)} counted` : ""}</span><span>${c.group === "paid" ? "Paid " : c.group === "held" ? "Could pay " : "Pays "}${fmtDay(c.payDay)}</span>`;
+    return `<article class="jcard"><div class="top"><b>Job ${esc(c.jobNumber)} · ${esc(c.trade)}</b><span class="amt num">${c.lines.length ? money(total) : "$0.00"}</span></div><div class="stage">${stage}</div>${lines || ""}<div class="mute xs">${c.lines.length ? "To you " + money(toYou) + (total - toYou > 0.004 ? " + " + money(total - toYou) + " to your super (inside the bonus)" : " · no super (contractor)") : ""}</div><div class="jfoot">${foot}</div></article>`;
+  }
+  function pageBonuses() {
+    const cards = API.live ? API.cards : SAMPLE_CARDS.map((c) => (S.archived?.includes(c.jobId) ? { ...c, group: "archived" } : c));
+    const grp = (g) => cards.filter((c) => c.group === g);
+    const section = (title, hint, list, empty) => `<section class="card"><div class="secttl"><h2>${title} (${list.length})</h2><span class="mute">${hint}</span></div>${list.length ? `<div class="jcards" style="margin-top:12px">${list.map(jobCard).join("")}</div>` : `<p class="mute">${empty}</p>`}</section>`;
+    const archived = grp("archived");
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      ${section("This Thursday", "bonuses paying on " + WEEK.payDay, grp("this-week"), "No job bonuses this Thursday.")}
+      ${section("Held", "in their 30-day wait, not paid in full yet, or frozen by a recall", grp("held"), "Nothing held.")}
+      ${section("Missed", "jobs that earned nothing, and why", grp("missed"), "No missed bonuses.")}
+      ${grp("paid").length ? section("Paid", "already paid", grp("paid"), "") : ""}
+      ${archived.length ? `<details class="card"><summary><b>Archived (${archived.length})</b></summary><div class="jcards" style="margin-top:12px">${archived.map(jobCard).join("")}</div></details>` : ""}
+      <p class="note">How a job bonus works: a sale jar (5%) and an install jar (5%) of the price before GST. Profit after the bonus decides how much of each jar pays — full at the target, 10% less for each point under, nothing at the floor. It pays on the first Thursday 30 days after the job is finished and paid in full.</p></div>`);
+    v.querySelectorAll("[data-archive]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/missed/${me().id}/archive`, { jobId: b.dataset.archive }, "Archived"); S.archived = [...(S.archived || []), b.dataset.archive]; save(); toast("Archived"); render(); }));
+    return [v];
+  }
+
   // ---------- staff: Payslips ----------
   function pagePayslips() {
     const p = me(), w = week(p);
@@ -580,7 +634,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const offDays = API.live ? {} : { 14: "off", 18: "pend" }; (API.live ? mine : S.leave.filter((l) => l.who === p.id)).forEach((l) => { if (l.d) offDays[l.d] = l.state === "approved" ? "off" : l.state === "declined" ? "" : "pend"; });
     const cells = []; for (let i = 0; i < 2; i++) cells.push('<div class="c blank"></div>');
     for (let d = 1; d <= 31; d++) cells.push(`<div class="c ${offDays[d] || ""} ${d === 2 ? "today" : ""}">${d}</div>`);
-    const v = el(`<div style="display:flex;flex-direction:column;gap:16px"><section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>December 2026</h2><button type="button" class="btn primary small" id="ask">${I.cal} Request time off</button></div><div class="cal" style="margin-top:12px">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div><p class="mute xs" style="margin:10px 0 0">Blue = approved · Orange = with office · Outline = today</p></section>
+    const bal = API.live ? API.balance : SAMPLE_BALANCE;
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">${bal ? `<div class="tiles"><div class="tile"><span class="k">Annual leave left</span><b class="stat num">${h1(bal.annual)}</b><span class="mute">about ${(bal.annual / 7.6).toFixed(1)} days · 4 weeks a year</span></div><div class="tile"><span class="k">Sick / carer's left</span><b class="stat num">${h1(bal.sick)}</b><span class="mute">about ${(bal.sick / 7.6).toFixed(1)} days · 10 days a year</span></div></div>` : '<p class="note">Contractors don\'t get leave.</p>'}<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>December 2026</h2><button type="button" class="btn primary small" id="ask">${I.cal} Request time off</button></div><div class="cal" style="margin-top:12px">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div><p class="mute xs" style="margin:10px 0 0">Blue = approved · Orange = with office · Outline = today</p></section>
       <section class="card"><h2>My Requests</h2><div class="rows">${mine.map((l) => `<div class="row sub"><div class="meta"><b>${esc(l.day)}</b><span class="mute">${esc(l.type)} · ${h1(l.hours)}</span></div><span class="pill ${l.state === "approved" ? "good" : "orange"}">${esc(l.state)}</span></div>`).join("")}</div></section></div>`);
     v.querySelector("#ask").onclick = () => {
       const body = el(`<div class="form"><label>Day in December<input id="d" type="number" min="3" max="31" value="21"></label><label>Type<select id="t"><option>Annual leave</option><option>Sick / carer's</option><option>Unpaid</option></select></label><label>Hours<select id="h"><option value="7.6">Whole day (7.6 h)</option><option value="3.8">Half day (3.8 h)</option></select></label><button type="button" class="btn primary" id="send">Send request</button></div>`);
@@ -678,12 +733,14 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const fixes = API.fixes.filter((f) => f.state === "with office"), flags = API.challenges.filter((c) => c.state === "open"), rcs = API.receipts.filter((r) => r.state === "with office"), lvs = API.leave.filter((l) => l.state === "with office");
     const done = [...API.fixes.filter((f) => f.state !== "with office").map((f) => ({ who: f.personId, what: dayName(f.day) + " · " + h1(f.hours), reply: f.reply, state: f.state })), ...API.challenges.filter((c) => c.state !== "open").map((c) => ({ who: c.personId, what: c.ref, reply: c.reply, state: "answered" })), ...API.receipts.filter((r) => ["approved", "declined"].includes(r.state)).map((r) => ({ who: r.personId, what: r.shop + " " + money(r.total), reply: r.reason || "", state: r.state })), ...API.leave.filter((l) => ["approved", "declined"].includes(l.state)).map((l) => ({ who: l.personId, what: "Leave " + l.from, reply: l.reason || "", state: l.state }))];
     const sec = (title, list, empty = "Nothing waiting.") => `<section class="card"><h2>${title} (${list.length})</h2><div class="rows">${list.length ? "" : `<p class="mute">${empty}</p>`}</div></section>`;
-    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">${sec("Hour Fixes To Approve", fixes)}${sec("Flags To Answer", flags)}${sec("Receipts To Approve", rcs)}${sec("Time Off To Approve", lvs)}${done.length ? `<section class="card"><h2>Decided</h2><div class="rows">${done.map((d) => `<div class="row sub"><div class="meta"><b>${name(d.who)} · ${esc(d.what)}</b><span class="mute">${esc(d.reply || "")}</span></div><span class="pill ${["approved", "answered"].includes(d.state) ? "good" : "bad"}">${esc(d.state)}</span></div>`).join("")}</div></section>` : ""}</div>`);
+    const rec = API.recalls || [];
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">${sec("Hour Fixes To Approve", fixes)}${sec("Flags To Answer", flags)}${sec("Receipts To Approve", rcs)}${sec("Time Off To Approve", lvs)}${sec("Recalls To Release", rec, "No recalls open.")}${done.length ? `<section class="card"><h2>Decided</h2><div class="rows">${done.map((d) => `<div class="row sub"><div class="meta"><b>${name(d.who)} · ${esc(d.what)}</b><span class="mute">${esc(d.reply || "")}</span></div><span class="pill ${["approved", "answered"].includes(d.state) ? "good" : "bad"}">${esc(d.state)}</span></div>`).join("")}</div></section>` : ""}</div>`);
     const secs = v.querySelectorAll("section .rows");
     const ask = (title, hint, go) => { const body = el(`<div class="form"><label>Reply (they get a text)<textarea id="r" rows="2">${esc(hint)}</textarea></label><button type="button" class="btn primary" id="go">Send</button></div>`); const close = sheet(title, body); body.querySelector("#go").onclick = () => go(body.querySelector("#r").value.trim()).then((ok) => ok && close()); };
     fixes.forEach((f) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(f.personId)} · ${dayName(f.day)}</b><span class="mute">${f.from} → ${f.to} · <b>${h1(f.hours)}</b> · "${esc(f.reason)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/hour-fixes/${f.id}/decide`, { approve: true }, "Approved — paid as fixed"); row.querySelector("[data-d]").onclick = () => ask("Decline fix", "Declined — paid as clocked", (reply) => act(`/api/hour-fixes/${f.id}/decide`, { approve: false, reply }, "Declined")); secs[0].appendChild(row); });
     flags.forEach((c) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(c.personId)} · ${esc(c.ref)}</b><span class="mute">"${esc(c.reason)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Reply</button></div></div>`); row.querySelector("[data-a]").onclick = () => ask("Reply to flag", "Checked — it's right as shown", (reply) => act(`/api/challenges/${c.id}/decide`, { reply }, "Reply sent")); secs[1].appendChild(row); });
     rcs.forEach((r) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(r.personId)} · ${esc(r.shop)} · ${money(r.total)}</b><span class="mute">Job ${esc(r.jobNumber || "—")} · reimburse</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve for Thursday</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/receipts/${r.id}/decide`, { approve: true }, "Approved — paid back Thursday"); row.querySelector("[data-d]").onclick = () => ask("Decline receipt", "Not a work receipt", (reason) => act(`/api/receipts/${r.id}/decide`, { approve: false, reason }, "Declined")); secs[2].appendChild(row); });
+    rec.forEach((j) => { const row = el(`<div class="row sub"><div class="meta"><b>Job ${esc(j.number)} · ${esc(j.trade)}</b><span class="mute">${esc(j.recallReason || "Recall open")} · bonus frozen · ${j.bonus.earners.map(name).join(", ")}</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Fixed — release bonus</button></div></div>`); row.querySelector("[data-a]").onclick = () => { const body = el(`<div class="form"><p class="mute">The fix's cost goes on the job and the profit check runs again, so the bonus may shrink or go to $0.</p><label>Cost of the fix (time, parts, drive back)<input id="c" type="number" step="0.01" min="0" value="0"></label><label>Note<input id="n" placeholder="e.g. replaced the smoke alarm"></label><button type="button" class="btn primary" id="go">Release bonus</button></div>`); const close = sheet("Release Recall — Job " + j.number, body); body.querySelector("#go").onclick = () => act(`/api/jobs/${j.id}/release-recall`, { extraCost: Number(body.querySelector("#c").value || 0), note: body.querySelector("#n").value }, "Released — the people on the job get a message").then((ok) => ok && close()); }; secs[4].appendChild(row); });
     lvs.forEach((l) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(l.personId)} · ${l.from}${l.to && l.to !== l.from ? " – " + l.to : ""}</b><span class="mute">${esc(l.kind)}${l.partDay ? " · " + h1(l.hours) : ""}</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/leave/${l.id}/decide`, { approve: true }, "Approved"); row.querySelector("[data-d]").onclick = () => ask("Decline leave", "Too many people off that day", (reason) => act(`/api/leave/${l.id}/decide`, { approve: false, reason }, "Declined")); secs[3].appendChild(row); });
     return [v];
   }
@@ -701,8 +758,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- shell ----------
-  const ROUTES = { dash: pageDash, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
-  const TITLES = { dash: "Payroll", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
+  const ROUTES = { dash: pageDash, bonuses: pageBonuses, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
+  const TITLES = { dash: "Payroll", bonuses: "My Bonuses", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
   function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; }
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
   function setSide(side) { S.side = side; save(); go(side === "office" ? "dash" : "home"); }

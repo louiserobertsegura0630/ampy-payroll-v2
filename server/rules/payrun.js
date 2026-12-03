@@ -8,37 +8,53 @@
 //   · changed after payment: a locked line whose would-be amount now differs by more than $1 is listed, never silently changed
 import { round2 } from "./dates.js";
 import { weekHours } from "./hours.js";
-import { leaveLines } from "./leave.js";
-import { jobBonus, reviewLines, membershipLine, bookingLine } from "./bonus.js";
+import { leaveLines, publicHolidayLines } from "./leave.js";
+import { jobBonus, reviewLines, membershipLine, bookingLines } from "./bonus.js";
 import { applySignOff } from "./signoff.js";
 import { taxEstimate } from "./tax.js";
 
 export const weekDaysOf = (week) => Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.UTC(...week.start.split("-").map((n, j) => (j === 1 ? Number(n) - 1 : Number(n))))); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
 
+/** Receipts claimed on a job go on that job's cost (ex GST — the GST is claimed back): { "#4102": 78.55 }. */
+export function receiptCostByJob(receipts = []) {
+  const out = {};
+  for (const r of receipts) {
+    if (!r.jobNumber || !((r.paidWith === "reimburse" && ["approved", "paid"].includes(r.state)) || (r.paidWith === "card" && r.state === "filed"))) continue;
+    out[r.jobNumber] = round2((out[r.jobNumber] || 0) + Number(r.total || 0) - Number(r.gst || 0));
+  }
+  return out;
+}
+
 /** Every bonus line in the company with the pay day it is due, keyed by sourceRef "<jobId>:<personId>:<kind>". */
-export function bonusBook({ jobs, people, reviews, memberships, bookings, settings: s }) {
+export function bonusBook({ jobs, people, reviews, memberships, bookings, receipts = [], settings: s }) {
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
-  const due = [], held = [], missed = [];
+  const extra = receiptCostByJob(receipts);
+  const due = [], held = [], missed = [], results = {};
   for (const job of jobs) {
-    const r = jobBonus(job, peopleById, s);
+    const r = jobBonus(job, peopleById, s, extra[job.number] || 0);
+    results[job.id] = { ...r, receiptCost: extra[job.number] || 0 };
     for (const l of r.lines) due.push({ ...l, ref: `${job.id}:${l.personId}:${l.kind}`, jobId: job.id, jobNumber: job.number, payDay: r.payDay, status: r.status });
     for (const m of r.missed) missed.push({ ...m, jobId: job.id, jobNumber: job.number });
-    if (r.status === "held") for (const id of new Set([job.soldById, ...Object.keys(job.hoursByPerson || {})].filter(Boolean))) held.push({ personId: id, jobId: job.id, jobNumber: job.number, reason: r.reason });
+    if (r.status === "held") for (const id of r.earners) held.push({ personId: id, jobId: job.id, jobNumber: job.number, reason: r.reason, payDay: r.payDay ?? null });
   }
-  for (const rv of reviews) for (const l of reviewLines(rv, s)) due.push({ ...l, ref: `review:${rv.id}:${l.personId}`, payDay: rv.payDay, status: "paid" });
-  for (const m of memberships) due.push({ ...membershipLine(m, s), ref: `membership:${m.id}`, payDay: m.payDay, status: "paid" });
-  for (const b of bookings) { const l = bookingLine(b, s); if (l) due.push({ ...l, ref: `booking:${b.id}`, payDay: b.payDay, status: "paid" }); }
-  return { due, held, missed };
+  for (const rv of reviews) for (const l of reviewLines(rv, s, peopleById)) due.push({ ...l, ref: `review:${rv.id}:${l.personId}`, payDay: rv.payDay, status: "paid" });
+  for (const m of memberships) { const l = membershipLine(m, s, peopleById); if (l) due.push({ ...l, ref: `membership:${m.id}`, payDay: m.payDay, status: "paid" }); }
+  for (const l of bookingLines(bookings, s, peopleById)) { const b = bookings.find((x) => x.id === l.bookingId); due.push({ ...l, ref: `booking:${b.id}`, payDay: b.payDay, status: "paid" }); }
+  return { due, held, missed, results };
 }
 
 /**
  * Build one person's week. paidRefs = refs already paid on an approved run; rolledRefs = bonus refs rolled into this week.
  * → { personId, wages, leave, lines, total, superTotal, tax, net, signOff }
  */
-export function personWeek({ person, week, timesheets, fixes, leave, certs, book, receipts, adjustments = [], signOff, signState, paidRefs, settings: s }) {
+export function personWeek({ person: person0, week, timesheets, fixes, leave, certs, book, receipts, adjustments = [], signOff, signState, paidRefs, settings: s }) {
+  const person = person0.employmentType === "contractor" ? { ...person0, offPayroll: true } : person0; // contractors: no wages, leave or wage super here — bonuses only
   const days = weekDaysOf(week);
   const wages = weekHours({ rows: timesheets, fixes, days, rate: person.rate, settings: s });
-  const lv = leaveLines({ requests: leave, weekDays: days, rate: person.rate, certs, settings: s });
+  const lv0 = leaveLines({ requests: leave, weekDays: days, rate: person.rate, certs, settings: s });
+  const workedByDay = Object.fromEntries(wages.days.map((d) => [d.day, d.paid]));
+  const ph = publicHolidayLines({ person, weekDays: days, workedByDay, rate: person.rate, settings: s });
+  const lv = { ...lv0, lines: [...lv0.lines, ...ph], total: round2(lv0.total + ph.reduce((a, l) => a + l.amount, 0)) };
   const bonusLines = book.due.filter((l) => l.personId === person.id && !paidRefs.has(l.ref) && (l.payDay === week.payDay || (l.payDay < week.payDay))); // due this Thursday, or earlier and still unpaid (rolled / held before)
   const moneyBack = receipts.filter((r) => r.personId === person.id && r.paidWith === "reimburse" && r.state === "approved" && r.decidedOn && r.decidedOn < week.payDay && !paidRefs.has(`receipt:${r.id}`)).map((r) => ({ ref: `receipt:${r.id}`, kind: "reimbursement", personId: person.id, pay: r.total, pot: r.total, superAmount: 0, receiptId: r.id, note: r.shop }));
   const extra = adjustments.filter((a) => a.personId === person.id && a.payDay === week.payDay).map((a) => ({ ref: `adjust:${a.id}`, kind: "adjustment", personId: person.id, pay: a.amount, pot: a.amount, superAmount: 0, note: a.reason }));
