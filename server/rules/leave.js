@@ -1,6 +1,10 @@
-// Leave → pay lines. Pure. Mirrors Finance: approved leave only; 7.6 h a day at most (weekends and public holidays 0);
-// annual leave adds a loading line; sick leave over the certificate-free days is HELD until a certificate is in; unpaid
-// leave shows at $0; leave never counts toward the 38 ordinary hours (so it never makes overtime).
+// Leave → pay lines. Pure. Follows the Ampy Payroll Manual (Leave):
+//   · approved leave only; 7.6 h a full day at the rate (weekends and public holidays 0); annual leave adds a 17.5% loading
+//     line; sick and carer's leave no loading; unpaid leave $0; leave counts toward the 38 (hours.js)
+//   · every sick day needs a certificate or statutory declaration: a missing one blocks that week's Sign button, but sick
+//     pay is still paid on time — unless the setting "Hold sick days without a certificate" is on (OFF on Live)
+//   · no leave balance left → the day becomes unpaid leave / unpaid sick leave; part of a day left → that part is paid and
+//     the rest unpaid (open question #10); the owner can mark a request "pay anyway" by hand
 import { addDays, at, isWeekend, round2 } from "./dates.js";
 
 export const LEAVE_KINDS = ["annual", "sick", "carers", "unpaid", "other"];
@@ -13,22 +17,58 @@ export function leaveDays(req, s) {
   return days;
 }
 
-/** Pay lines for the approved leave that falls in a week. certs = days with a sick certificate. */
-export function leaveLines({ requests, weekDays, rate, certs = [], settings: s }) {
-  const lines = [], held = [];
+const PAID_KINDS = ["annual", "sick", "carers"];
+const bucketOf = (kind) => (kind === "annual" ? "annual" : ["sick", "carers"].includes(kind) ? "sick" : null);
+
+/**
+ * Pay lines for the approved leave that falls in a week. certs = days with a certificate (or the owner's "accept without");
+ * ledger = leaveLedger(...).paid (hours of each day the balance covers); no ledger → every day is paid.
+ * → { lines, held, certMissing, countByDay, total }
+ */
+export function leaveLines({ requests, weekDays, rate, certs = [], ledger = null, settings: s }) {
+  const lines = [], held = [], certMissing = [], countByDay = {};
   for (const req of requests.filter((r) => r.state === "approved")) {
     const days = leaveDays(req, s).filter((d) => weekDays.includes(d.day));
-    const sickDays = days.length;
-    days.forEach((d, i) => {
-      const paidKind = ["annual", "sick", "carers"].includes(req.kind);
-      const amount = paidKind ? round2(d.hours * rate) : 0;
-      const line = { kind: "leave", leaveKind: req.kind, day: d.day, hours: d.hours, amount, requestId: req.id };
-      if (["sick", "carers"].includes(req.kind) && sickDays > s.sickCertificateAfterDays && !certs.includes(d.day)) { held.push({ ...line, reason: "Held — sick certificate needed" }); return; }
-      lines.push(line);
-      if (req.kind === "annual" && amount) lines.push({ kind: "leave-loading", day: d.day, hours: 0, amount: round2(amount * s.annualLeaveLoadingPct / 100), requestId: req.id });
+    days.forEach((d) => {
+      const paidKind = PAID_KINDS.includes(req.kind);
+      const covered = paidKind ? (ledger ? Number(ledger[`${req.id}:${d.day}`] ?? d.hours) : d.hours) : 0;
+      const short = paidKind ? round2(d.hours - covered) : 0;
+      const sick = ["sick", "carers"].includes(req.kind);
+      if (sick && !certs.includes(d.day)) certMissing.push({ day: d.day, requestId: req.id });
+      if (covered > 0) {
+        const line = { kind: "leave", leaveKind: req.kind, day: d.day, hours: round2(covered), amount: round2(covered * rate), requestId: req.id, label: `${labelOf(req.kind)} · ${round2(covered)} h` };
+        if (sick && s.holdSickWithoutCertificate && !certs.includes(d.day)) { held.push({ ...line, reason: "Held — sick certificate needed" }); return; }
+        lines.push(line); countByDay[d.day] = round2((countByDay[d.day] || 0) + covered);
+        if (req.kind === "annual") lines.push({ kind: "leave-loading", day: d.day, hours: 0, amount: round2(covered * rate * s.annualLeaveLoadingPct / 100), requestId: req.id, label: `Leave loading ${s.annualLeaveLoadingPct}%` });
+      }
+      if (short > 0) lines.push({ kind: "leave", leaveKind: sick ? "unpaid-sick" : "unpaid", day: d.day, hours: short, amount: 0, requestId: req.id, label: `${sick ? "Unpaid sick leave" : "Unpaid leave"} · ${short} h`, note: "No leave balance left" });
+      if (!paidKind) lines.push({ kind: "leave", leaveKind: req.kind, day: d.day, hours: d.hours, amount: 0, requestId: req.id, label: `${labelOf(req.kind)} · ${d.hours} h` });
     });
   }
-  return { lines, held, total: round2(lines.reduce((a, l) => a + l.amount, 0)) };
+  return { lines, held, certMissing, countByDay, total: round2(lines.reduce((a, l) => a + l.amount, 0)) };
+}
+const labelOf = (k) => ({ annual: "Annual leave", sick: "Sick leave", carers: "Carer's leave", unpaid: "Unpaid leave", other: "Other leave" })[k] ?? "Leave";
+
+/**
+ * Walk every approved paid-leave day from the opening balance, building up leave week by week, and say how many hours of
+ * each day the balance covers. → { paid: { "<requestId>:<day>": hours }, balance: { annual, sick } }
+ * No opening balance on the person → null (every day is paid, nothing to check against).
+ */
+export function leaveLedger({ person, requests, settings: s }) {
+  if (!getsLeave(person) || !person.leaveOpening) return null;
+  const open = person.leaveOpening, perYear = { annual: s.annualLeaveHoursPerYear, sick: s.sickLeaveHoursPerYear };
+  const days = [];
+  for (const r of requests.filter((x) => x.personId === person.id && x.state === "approved" && bucketOf(x.kind))) for (const d of leaveDays(r, s)) if (d.day >= open.asAt) days.push({ ...d, req: r });
+  days.sort((a, b) => a.day.localeCompare(b.day));
+  const taken = { annual: 0, sick: 0 }, paid = {};
+  for (const d of days) {
+    const bucket = bucketOf(d.req.kind), weeks = Math.floor((at(d.day) - at(open.asAt)) / (7 * 86400000));
+    const available = round2(open[bucket] + (weeks * perYear[bucket]) / 52 - taken[bucket]);
+    let hours = d.hours;
+    if (!d.req.payAnyway && s.noBalance === "unpaid") hours = available >= d.hours ? d.hours : s.partBalance === "split" ? Math.max(0, available) : 0;
+    paid[`${d.req.id}:${d.day}`] = round2(hours); taken[bucket] = round2(taken[bucket] + hours);
+  }
+  return { paid, taken };
 }
 
 /** Can this request be made? Blocked periods refuse annual / unpaid / other; sick and carer's are always allowed. */
@@ -42,27 +82,41 @@ export function leaveAllowed(req, blocked = []) {
 export const getsLeave = (person) => !["contractor", "casual"].includes(person?.employmentType) && !person?.offPayroll;
 
 /**
- * Weekday public holidays in the week that the person did NOT work → paid as an ordinary day (7.6 h at their rate).
- * Never counts toward the 38. A holiday they worked is paid at the public holiday rate in hours.js instead.
+ * Weekday public holidays in the week that the person did NOT work → paid as an ordinary day (7.6 h at their rate), and
+ * counted toward the 38. A holiday they worked is paid at the public holiday rate in hours.js instead. Christmas shutdown
+ * days marked "Public Holiday" (settings.shutdownDays) pay the same way, or as annual leave (open question #4).
  */
 export function publicHolidayLines({ person, weekDays, workedByDay, rate, settings: s }) {
   if (!getsLeave(person)) return [];
-  return weekDays.filter((d) => s.publicHolidays.includes(d) && !isWeekend(d) && !(workedByDay[d] > 0))
-    .map((d) => ({ kind: "public-holiday", day: d, hours: s.leaveHoursPerDay, amount: round2(s.leaveHoursPerDay * rate) }));
+  const out = [];
+  for (const d of weekDays) {
+    if (isWeekend(d) || workedByDay[d] > 0) continue;
+    const shutdown = (s.shutdownDays || []).includes(d) && !s.publicHolidays.includes(d);
+    if (!s.publicHolidays.includes(d) && !shutdown) continue;
+    const h = s.leaveHoursPerDay, amount = round2(h * rate);
+    if (shutdown && s.christmasDaysPay === "annual-leave") {
+      out.push({ kind: "leave", leaveKind: "annual", day: d, hours: h, amount, label: `Annual leave (shutdown) · ${h} h`, shutdown: true });
+      out.push({ kind: "leave-loading", day: d, hours: 0, amount: round2(amount * s.annualLeaveLoadingPct / 100), label: `Leave loading ${s.annualLeaveLoadingPct}%`, shutdown: true });
+    } else out.push({ kind: "public-holiday", day: d, hours: h, amount, label: `${shutdown ? "Shutdown day (public holiday)" : "Public holiday"} · ${h} h` });
+  }
+  return out;
 }
 
 /**
  * Leave balance on a day: the opening balance (as at a date) + what has built up since (full-time: 152 h annual and 76 h
- * sick a year, built up week by week) − approved leave taken since. → { annual, sick, asAt } in hours, or null (no leave).
+ * sick a year, built up week by week) − the approved leave paid since (unpaid days never take the balance below 0).
+ * → { annual, sick, asAt } in hours, or null (no leave).
  */
 export function leaveBalance({ person, requests, today, settings: s }) {
   if (!getsLeave(person)) return null;
   const open = person.leaveOpening ?? { asAt: today, annual: 0, sick: 0 };
   const weeks = Math.max(0, Math.floor((at(today) - at(open.asAt)) / (7 * 86400000)));
+  const ledger = leaveLedger({ person: { ...person, leaveOpening: open }, requests, settings: s });
   const taken = { annual: 0, sick: 0 };
-  for (const r of requests.filter((x) => x.personId === person.id && x.state === "approved")) {
-    const bucket = r.kind === "annual" ? "annual" : ["sick", "carers"].includes(r.kind) ? "sick" : null; if (!bucket) continue;
-    for (const d of leaveDays(r, s)) if (d.day >= open.asAt && d.day <= today) taken[bucket] += d.hours;
+  for (const [key, hours] of Object.entries(ledger?.paid ?? {})) {
+    const [reqId, day] = [key.slice(0, key.lastIndexOf(":")), key.slice(key.lastIndexOf(":") + 1)];
+    const r = requests.find((x) => String(x.id) === reqId); const bucket = r && bucketOf(r.kind);
+    if (bucket && day <= today) taken[bucket] += hours;
   }
   return {
     asAt: today,
@@ -70,4 +124,11 @@ export function leaveBalance({ person, requests, today, settings: s }) {
     sick: round2(open.sick + (weeks * s.sickLeaveHoursPerYear) / 52 - taken.sick),
     takenSinceOpening: { annual: round2(taken.annual), sick: round2(taken.sick) },
   };
+}
+
+/** Is this leave request given with enough notice? Sick and carer's leave never need notice; otherwise 2 weeks, or a reason. */
+export function noticeOk(req, today, s) {
+  if (["sick", "carers"].includes(req.kind)) return { ok: true };
+  if (req.from >= addDays(today, s.leaveNoticeDays)) return { ok: true };
+  return String(req.reason || "").trim().length >= 3 ? { ok: true, short: true } : { ok: false, reason: `Less than ${s.leaveNoticeDays / 7} weeks' notice — say why` };
 }

@@ -1,15 +1,19 @@
-// Job bonuses. Pure. Follows the 3 Dec 2026 meeting notes (docs/PROCESSES.md lists each rule):
+// Job bonuses. Pure. Follows the Ampy Payroll Manual (Job Bonuses; Other Bonuses):
 //   · two jars per job: sale (salesPct × price ex GST → the seller) and install (installPct × price, shared by everyone
-//     with hours on site by COUNTED hours = hours × rank weight). Both need the job to be at least $1,000 ex GST.
-//   · profit check AFTER the full bonus: profit = (price − cost − recall cost − receipts on the job − full bonus) ÷ price.
-//     At or above the target → full jar; each 1 point below → 10% less; at the floor (target − 10) or below → nothing.
-//     A membership sold on the job lowers the target (and floor) by 2.5 points.
-//   · a bonus INCLUDES super (pay = jar ÷ 1.12) — except contractors, who get the whole jar and no super
-//   · the owner never earns a bonus (their jar, or their share of the install, goes to nobody / the rest of the crew)
+//     with hours on site by COUNTED hours = hours × level weight). Both need the job to be at least $1,000 ex GST.
+//   · margin before bonus = (price − true cost) ÷ price. Targets by trade; floor = target − 10. A membership sold on the job
+//     lowers the target 2.5 points; Customer Finance lowers it by half the plan's merchant fee. They stack.
+//   · sliding scale: full jars if the margin is still at or above target after the full bonus; nothing (and the job is
+//     flagged) if the margin before bonus is at or under the floor; in between, share = (margin before − floor) ÷
+//     (10 + bonus % of the price). Sale and install jars are cut the same. `margin` = the margin after the bonus paid.
+//   · a bonus INCLUDES super (pay = jar ÷ 1.12)
+//   · never earns: the owner, contractors, and anyone from their leaving date (their share goes to the others)
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
-//   · a recall freezes the bonus while it is open — even after 30 days — and its cost goes on the job; an admin releases it
-import { addDays, round2, thursdayFrom } from "./dates.js";
+//   · a recall freezes the bonus while it is open; its cost goes on the job; when it is done the 30-day wait starts again
+import { addDays, payWeekOf, round2, thursdayFrom } from "./dates.js";
+
+const round4 = (n) => Math.round(Number((n * 10000).toFixed(6))) / 10000;
 
 /** Split a jar into pay + super. Contractors: no super, the whole jar is pay. */
 export const withSuper = (pot, s, person = null) => {
@@ -17,12 +21,24 @@ export const withSuper = (pot, s, person = null) => {
   const pay = round2(pot / (1 + s.superRatePct / 100)); return { pot: round2(pot), pay, superAmount: round2(pot - pay) };
 };
 export const isOwner = (p) => Boolean(p?.isOwner);
-export const canEarn = (p) => Boolean(p) && !isOwner(p) && !p.noCommission;
+export const isContractor = (p) => p?.employmentType === "contractor";
+/** Has this person left by that day (and leavers don't earn)? */
+export const leftBy = (p, day, s) => Boolean(p?.leftOn) && !s?.leaversEarn && (!day || p.leftOn <= day);
+/** Can this person earn a bonus at all (on that day)? Never the owner, a contractor, a no-commission person, or a leaver. */
+export const canEarn = (p, s = null, day = null) => Boolean(p) && !isOwner(p) && !p.noCommission && !isContractor(p) && !leftBy(p, day, s);
+/** Why someone can't earn, for the Missed folder. */
+export const whyNot = (p, s, day) => (isOwner(p) ? "The owner never earns a bonus" : isContractor(p) ? "Contractors don't earn bonuses" : leftBy(p, day, s) ? `Left on ${p.leftOn} — nothing from the leaving date` : p?.noCommission ? "No commission" : "Can't earn");
 
-/** Counted-hours shares of the install jar: { personId: share } (shares add to 1). Owners / no-commission people drop out. */
-export function installShares(hoursByPerson, people, s) {
+/** A person's level weight: their Rank's weight, or 100 (and a flag) when no level is set. */
+export function weightOf(p, s) {
+  const w = s.rankWeights[p?.rank];
+  return w == null ? { weight: s.noLevelWeight ?? 100, noLevel: true } : { weight: w, noLevel: false };
+}
+
+/** Counted-hours shares of the install jar: { personId: share } (shares add to 1). eligible(id) decides who can earn. */
+export function installShares(hoursByPerson, people, s, eligible = (id) => canEarn(people[id])) {
   const counted = {};
-  for (const [id, h] of Object.entries(hoursByPerson)) { const p = people[id]; if (!canEarn(p) || !(h > 0)) continue; counted[id] = h * (s.rankWeights[p.rank] ?? 100) / 100; }
+  for (const [id, h] of Object.entries(hoursByPerson)) { const p = people[id]; if (!eligible(id) || !(h > 0)) continue; counted[id] = h * weightOf(p, s).weight / 100; }
   const sum = Object.values(counted).reduce((a, b) => a + b, 0);
   if (!sum) return {};
   return Object.fromEntries(Object.entries(counted).map(([id, c]) => [id, c / sum]));
@@ -44,46 +60,76 @@ export function isLegacyJob(number, s) {
   return (Number.isFinite(n) && n > 0 && n < s.legacyBelowJob) || (s.legacyJobNumbers || []).map(String).includes(String(n));
 }
 
-/** The trade's target and floor for this job (a membership sold on the job lowers both). */
+/**
+ * The trade's target and floor for this job. Drops stack: a membership sold on the job (−2.5) and Customer Finance (half
+ * the plan's merchant fee, e.g. 7% → −3.5). → { target, floor, base, drops: [{ label, points }] }
+ */
 export function targetFor(job, s) {
-  const base = s.profitTargets[job.trade] ?? s.profitTargets.Default;
-  const target = round2(base - (job.membershipSold ? s.membershipTargetDrop : 0));
-  return { target, floor: round2(target - s.bonusFloorPts) };
+  const base = s.profitTargets[job.trade] ?? s.profitTargets.Default, drops = [];
+  if (job.membershipSold && (!s.membershipDropNeeds2AWeek || job.sellerSells2AWeek)) drops.push({ label: "Membership sold on the job", points: s.membershipTargetDrop });
+  if (Number(job.financeFeePct) > 0) drops.push({ label: `Customer Finance (${job.financeFeePct}% plan)`, points: s.financeTargetDrop === "flat" ? s.financeFlatDrop : round4(job.financeFeePct / 2) });
+  const target = round4(base - drops.reduce((a, d) => a + d.points, 0));
+  return { target, floor: round4(target - s.bonusFloorPts), base, drops };
+}
+
+/** The sliding-scale share of the jars from the margin BEFORE bonus (exact, not rounded). */
+export function shareFor(marginBefore, target, floor, bonusPct, s) {
+  if (marginBefore - bonusPct >= target - 1e-9) return 1;
+  if (marginBefore <= floor + 1e-9) return 0;
+  return (marginBefore - floor) / (s.bonusFloorPts + bonusPct);
 }
 
 /**
- * Work out one job's bonus. job = { id, number, trade, subtotal, cost, soldById, hoursByPerson, finishedOn, paidOn,
- * recallCost, recallOpen, recallReleasedOn, membershipSold }. extraCost = receipts claimed on the job (ex GST).
- * → { status: "paid" | "part" | "missed" | "held", payDay, holdEnds, margin, target, floor, share, lines, missed, reason }
- *   Each line carries fullPot (the jar before the profit check) so a card can say "was $500, now $350".
+ * Work out one job's bonus. job = { id, number, trade, subtotal, cost, costParts?, soldById, hoursByPerson, finishedOn,
+ * paidOn, recallCost, recallOpen, recallReleasedOn, membershipSold, financeFeePct }. extraCost = receipts on the job (ex GST).
+ * → { status: "paid" | "part" | "missed" | "held", payDay, holdEnds, marginBefore, margin, target, floor, share, lines,
+ *     missed, estimate, flags, working, reason }
+ *   Each line carries fullPot (the jar before the profit check) so a card can say "was $500, now $350". A held job that
+ *   isn't finished or paid yet carries `estimate` (the lines "if all goes well").
  */
 export function jobBonus(job, people, s, extraCost = 0) {
-  const sub = Number(job.subtotal || 0), cost = round2(Number(job.cost || 0) + Number(job.recallCost || 0) + Number(extraCost || 0));
-  const seller = people[job.soldById] ?? null;
-  const bigEnough = sub >= s.minJobSubtotal;
-  const salesFull = bigEnough && canEarn(seller) ? sub * s.salesPct / 100 : 0;
-  const shares = installShares(job.hoursByPerson || {}, people, s);
+  const sub = Number(job.subtotal || 0), receipts = round2(Number(extraCost || 0)), recall = round2(Number(job.recallCost || 0));
+  const cost = round2(Number(job.cost || 0) + recall + receipts);
+  const bonusPct = s.salesPct + s.installPct, bigEnough = sub >= s.minJobSubtotal;
+  const { target, floor, base: baseTarget, drops } = targetFor(job, s);
+  const before = sub ? ((sub - cost) / sub) * 100 : 0;
+  const share = bigEnough ? shareFor(before, target, floor, bonusPct, s) : 0;
+  const marginBefore = round2(before), margin = round2(before - (bigEnough ? bonusPct * share : 0));
+
+  // when it pays: (later of finished, paid in full) + 30 days → the next Thursday; a finished recall restarts the 30 days
+  let holdEnds = null, payDay = null;
+  if (job.finishedOn && job.paidOn) {
+    const clockStart = job.finishedOn > job.paidOn ? job.finishedOn : job.paidOn;
+    holdEnds = addDays(job.recallReleasedOn && job.recallReleasedOn > clockStart ? job.recallReleasedOn : clockStart, s.holdDays);
+    payDay = thursdayFrom(holdEnds);
+  }
+  const seller = people[job.soldById] ?? null, flags = [];
+  const everyone = [...new Set([job.soldById, ...Object.keys(job.hoursByPerson || {})].filter(Boolean))];
+  const earners = everyone.filter((id) => canEarn(people[id], s, payDay));
+  const left = everyone.filter((id) => people[id] && !isOwner(people[id]) && !isContractor(people[id]) && leftBy(people[id], payDay, s));
+  const contractors = everyone.filter((id) => isContractor(people[id]));
+  for (const id of Object.keys(job.hoursByPerson || {})) if (earners.includes(id) && weightOf(people[id], s).noLevel) flags.push({ kind: "no-level", personId: id, text: `${people[id]?.name ?? id} has no level set — counted as 100` });
+  const shares = installShares(job.hoursByPerson || {}, people, s, (id) => earners.includes(id));
+  const salesFull = bigEnough && earners.includes(job.soldById) ? sub * s.salesPct / 100 : 0;
   const installFull = bigEnough && Object.keys(shares).length ? sub * s.installPct / 100 : 0;
-  const fullBonus = sub * (s.salesPct + s.installPct) / 100; // the profit check always counts the FULL bonus, whoever earns it
-  const { target, floor } = targetFor(job, s);
-  const margin = sub ? round2(((sub - cost - fullBonus) / sub) * 100) : 0;
-  const earners = [...new Set([job.soldById, ...Object.keys(job.hoursByPerson || {})].filter((id) => canEarn(people[id])))];
-  const base = { margin, target, floor, salesPot: round2(salesFull), installPot: round2(installFull), subtotal: sub, cost, earners };
-  const allMissed = (reason) => ({ ...base, status: "missed", reason, lines: [], missed: earners.map((id) => ({ personId: id, kind: id === job.soldById ? "sales" : "install", wouldBe: 0, reason })) });
+  const fullBonus = sub * bonusPct / 100; // the profit check always counts the FULL bonus, whoever earns it
+  if (bigEnough && share === 0) flags.push({ kind: "under-floor", text: `Margin before bonus ${marginBefore}% is at or under the floor ${floor}%` });
 
-  if (isLegacyJob(job.number, s)) return allMissed(`Old system job (before #${s.legacyBelowJob}) — never earns a bonus`);
-  if (!job.finishedOn) return { ...base, status: "held", reason: "Not finished yet", lines: [], missed: [] };
-  if (!job.paidOn) return { ...base, status: "held", reason: "Waiting — not paid in full yet (deposits don't count)", lines: [], missed: [] };
-  if (s.rulesFrom && job.paidOn < s.rulesFrom) return allMissed(`Paid before the new rules started (${s.rulesFrom}) — paid the old way`);
-  const clockStart = job.finishedOn > job.paidOn ? job.finishedOn : job.paidOn;
-  const holdEnds = addDays(clockStart, s.holdDays);
-  let payDay = thursdayFrom(holdEnds);
-  if (job.recallOpen) return { ...base, status: "held", holdEnds, payDay, reason: "Recall open — frozen until an admin releases it", lines: [], missed: [] };
-  if (job.recallReleasedOn && job.recallReleasedOn > payDay) payDay = thursdayFrom(job.recallReleasedOn); // released after the hold → the next Thursday
+  const formula = share === 1 ? `${marginBefore}% − ${bonusPct}% bonus = ${round2(before - bonusPct)}% ≥ ${target}% target → full jars`
+    : share === 0 ? `${marginBefore}% is at or under the ${floor}% floor → no bonus`
+    : `(${marginBefore} − ${floor}) ÷ (${s.bonusFloorPts} + ${bonusPct}) = ${round2(share * 100)}% of each jar`;
+  const working = {
+    subtotal: sub, costParts: { ...(job.costParts ?? { cost: Number(job.cost || 0) }), ...(receipts ? { receipts } : {}), ...(recall ? { recall } : {}) }, trueCost: cost,
+    marginBefore, bonusPct, fullBonus: round2(fullBonus), baseTarget, drops, target, floor, share: round4(share), formula, marginAfter: margin,
+    jars: { sale: { full: round2(sub * s.salesPct / 100), now: round2(sub * s.salesPct / 100 * share) }, install: { full: round2(sub * s.installPct / 100), now: round2(sub * s.installPct / 100 * share) } },
+  };
+  const base = { marginBefore, margin, target, floor, salesPot: round2(salesFull), installPot: round2(installFull), subtotal: sub, cost, earners, flags, working };
+  const cantEarn = [...left, ...contractors].map((id) => ({ personId: id, kind: id === job.soldById ? "sales" : "install", wouldBe: 0, reason: whyNot(people[id], s, payDay) }));
+  const allMissed = (reason) => ({ ...base, status: "missed", payDay, holdEnds, reason, lines: [], estimate: [], missed: [...earners.map((id) => ({ personId: id, kind: id === job.soldById ? "sales" : "install", wouldBe: 0, reason })), ...cantEarn] });
 
-  const share = margin >= target ? 1 : margin <= floor ? 0 : round2(((margin - floor) / (target - floor)) * 10000) / 10000;
-  const note = share === 1 ? `${job.trade} · needs ${target}% after bonus · this job ${margin}% ✓` : share > 0 ? `Profit ${margin}% — ${round2(target - margin)} under ${target}%, so ${Math.round(share * 100)}% of the jar` : `Profit ${margin}% — at or under ${floor}%, so no bonus`;
-  const lines = [], missed = [];
+  // the lines (pay as the job stands now)
+  const note = share === 1 ? `${job.trade} · needs ${target}% after bonus · this job ${margin}% ✓` : share > 0 ? `Margin before bonus ${marginBefore}% — ${formula}` : `Margin before bonus ${marginBefore}% — at or under ${floor}%, so no bonus`;
+  const lines = [], missed = [...cantEarn];
   if (salesFull) {
     const pot = round2(salesFull * share);
     if (pot > 0) lines.push({ personId: job.soldById, kind: "sales", fullPot: round2(salesFull), ...withSuper(pot, s, seller), note });
@@ -96,29 +142,49 @@ export function jobBonus(job, people, s, extraCost = 0) {
       else missed.push({ personId: id, kind: "install", wouldBe: withSuper(fullParts[id], s, people[id]).pay, reason: note });
     }
   }
-  if (!bigEnough) for (const id of earners) missed.push({ personId: id, kind: id === job.soldById ? "sales" : "install", wouldBe: 0, reason: `Job under the $${s.minJobSubtotal} minimum (before GST)` });
+  const under = `Job under the $${s.minJobSubtotal} minimum (before GST)`;
+  if (!bigEnough) for (const id of earners) missed.push({ personId: id, kind: id === job.soldById ? "sales" : "install", wouldBe: 0, reason: under });
+
+  if (isLegacyJob(job.number, s)) return allMissed(`Old system job (before #${s.legacyBelowJob}) — never earns a bonus`);
+  if (!job.finishedOn) return { ...base, status: "held", reason: "Not finished yet", lines: [], estimate: lines, missed: cantEarn };
+  if (!job.paidOn) return { ...base, status: "held", reason: "Waiting — not paid in full yet (deposits don't count)", lines: [], estimate: lines, missed: cantEarn };
+  if (s.rulesFrom && job.paidOn < s.rulesFrom) return allMissed(`Paid before the new rules started (${s.rulesFrom}) — paid the old way`);
+  if (job.recallOpen) return { ...base, status: "held", holdEnds, payDay, reason: "Recall open — frozen until an admin releases it", lines: [], estimate: lines, missed: cantEarn };
   const status = !lines.length ? "missed" : share < 1 ? "part" : "paid";
-  return { ...base, status, payDay, holdEnds, share, lines, missed, reason: bigEnough ? note : `Job under the $${s.minJobSubtotal} minimum (before GST)` };
+  return { ...base, status, payDay, holdEnds, share: round4(share), lines, estimate: [], missed, reason: bigEnough ? note : under, ...(job.recallReleasedOn ? { recallRestart: `Recall done ${job.recallReleasedOn} — the 30 days started again` } : {}) };
 }
 
-/** Review bonus: $30 to the lead tech (+ $30 office share when an office person is named), super inside. Owner never. */
+/**
+ * Google review bonus: 5 stars only (edited up to 5 counts), never before reviewsFrom. $30 to the lead installer if the
+ * job is $500 or more and paid (a tech named in the review gets it even without a matching job). $30 to one office
+ * person: the one named, or — office praised but nobody named — whoever booked the job. Never more than $60 a review.
+ * Paid in the week the review was left.
+ */
 export function reviewLines(review, s, people = {}) {
   if (review.stars < 5 || review.state !== "approved") return [];
-  const out = [];
-  if (canEarn(people[review.leadTechId] ?? { id: review.leadTechId })) out.push({ personId: review.leadTechId, kind: "review", ...withSuper(s.reviewAmount, s, people[review.leadTechId]), reviewId: review.id });
-  if (review.officeId && canEarn(people[review.officeId] ?? { id: review.officeId })) out.push({ personId: review.officeId, kind: "review", ...withSuper(s.reviewOfficeAmount, s, people[review.officeId]), reviewId: review.id });
+  if (review.date && s.reviewsFrom && review.date < s.reviewsFrom) return [];
+  const out = [], ok = (id) => canEarn(people[id] ?? { id });
+  const jobOk = review.jobSubtotal == null || (Number(review.jobSubtotal) >= s.reviewMinJob && review.jobPaid !== false);
+  if (review.leadTechId && ok(review.leadTechId) && (jobOk || review.techNamed)) out.push({ personId: review.leadTechId, kind: "review", ...withSuper(s.reviewAmount, s, people[review.leadTechId]), reviewId: review.id });
+  const officeId = review.officeId ?? (review.officePraised ? review.bookedById : null);
+  if (officeId && ok(officeId)) out.push({ personId: officeId, kind: "review", ...withSuper(s.reviewOfficeAmount, s, people[officeId]), reviewId: review.id, ...(review.officeId ? {} : { note: "Office praised, nobody named — paid to who booked the job" }) });
   return out;
 }
+/** Why a review pays nothing to the lead tech (for Missed), or null. */
+export const reviewMissed = (review, s) => (review.stars >= 5 && review.state === "approved" && review.jobSubtotal != null && Number(review.jobSubtotal) < s.reviewMinJob && !review.techNamed ? { personId: review.leadTechId, kind: "review", wouldBe: 0, reason: `Job under $${s.reviewMinJob} — no review bonus` } : null);
+/** The pay day of a review: the Thursday after the week it was left. */
+export const reviewPayDay = (review) => review.payDay ?? (review.date ? payWeekOf(review.date).payDay : null);
 export const membershipLine = (payment, s, people = {}) => (canEarn(people[payment.soldById] ?? { id: payment.soldById }) ? { personId: payment.soldById, kind: "membership", ...withSuper(payment.amount * s.membershipPct / 100, s, people[payment.soldById]), membershipId: payment.id } : null);
 
-/** Is this booking a NEW SALES job? Installs, service, maintenance and "(Free)" jobs earn nothing. */
-export const isNewSalesJob = (jobType = "") => /sales/i.test(jobType) && !/free/i.test(jobType) && !/install|service|maint/i.test(jobType);
+/** Does this booking earn the CSR bonus? A new job of any kind — sales, service, maintenance — but never an install or a "(Free)" job type. */
+export const isBookableJob = (jobType = "") => !/free/i.test(jobType) && !/install/i.test(jobType);
+export const isNewSalesJob = isBookableJob; // older name
 
-/** CSR booking bonuses: $5 per new sales job an office person books, once per job, when the tech arrives. Owner never. */
+/** CSR booking bonuses: $5 for the first booking of each new job, when the tech arrives. Owner never. */
 export function bookingLines(bookings, s, people = {}) {
   const seen = new Set(), out = [];
   for (const b of bookings) {
-    if (!b.techArrived || !isNewSalesJob(b.jobType) || seen.has(String(b.jobNumber))) continue;
+    if (!b.techArrived || !isBookableJob(b.jobType) || seen.has(String(b.jobNumber))) continue;
     if (!canEarn(people[b.bookedById] ?? { id: b.bookedById })) continue;
     seen.add(String(b.jobNumber));
     out.push({ personId: b.bookedById, kind: "booking", ...withSuper(s.bookingAmount, s, people[b.bookedById]), jobNumber: b.jobNumber, bookingId: b.id });

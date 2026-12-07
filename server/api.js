@@ -13,6 +13,12 @@
 //   POST /api/days/:person/note {day, note}   GET /api/scorecard/:person[?days=]   POST /api/scorecard/:person/team-board {on}
 //   GET  /api/grow-my-pay/:person[?accepted=&sale=&profit=&days=]   GET /api/team-board[?days=]
 //   GET  /api/tax-holding (office)        POST /api/tax-holding/:runId/set-aside
+//   POST /api/certificates/:person {day}   POST /api/certificates/:person/waive {day, reason} (office: accept without one)
+//   POST /api/leave/:id/pay-anyway {payAnyway} (office)   POST /api/meals/:person/waive {day} (office: told the day before)
+//   POST /api/extra-pay/:person {amount, reason, payDay} (office)   GET /api/true-hourly/:person[?payDay=]
+//   GET  /api/questions   POST /api/questions/:person {day, question} (office)   POST /api/questions/:id/answer {answer}
+//   POST /api/reminders {kind: "open" | "reminder"} (office)   POST /api/settings/targets {targets: { Electrical: 65, … }} (office)
+//   GET  /api/pay-run[?payDay=&group=office|tech]   POST /api/pay-run/xero-entered {payDay, tax: { personId: Xero's tax }}
 //   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
 import { createServer } from "node:http";
@@ -35,7 +41,8 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       const needUser = () => { if (!user) throw Object.assign(new Error("Log in first (x-user header)"), { status: 401 }); return user; };
       const [, r, a, b] = parts; const B = req.method === "POST" ? await body(req) : {};
       if (r === "health") return json(res, 200, { ok: true, now: P.now(), week: P.week() });
-      if (r === "settings") { needUser(); return json(res, 200, user.isAdmin ? P.s : { payDay: P.s.payDay }); }
+      if (r === "settings" && a === "targets") return json(res, 200, P.setTradeTargets(needUser(), B.targets || {}));
+      if (r === "settings") { needUser(); return json(res, 200, user.isAdmin ? P.s : { payDay: P.s.payDay, profitTargets: P.s.profitTargets }); }
       if (r === "people") { needUser(); return json(res, 200, P.staff().map((p) => (user.isAdmin ? p : { id: p.id, name: p.name, role: p.role }))); }
       if (r === "my-week") { needUser(); P.mustBeSelfOrOffice(user, a); return json(res, 200, P.myWeek(a, q.payDay)); }
       if (r === "days" && b === "accept") return json(res, 200, P.acceptDay(needUser(), a, B.day));
@@ -47,6 +54,16 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "challenges" && b === "decide") return json(res, 200, P.decideChallenge(needUser(), a, B));
       if (r === "leave" && !a) { needUser(); return json(res, 200, st.find("leave", (l) => user.isAdmin ? (!q.person || l.personId === q.person) : l.personId === user.id)); }
       if (r === "leave" && b === "decide") return json(res, 200, P.decideLeave(needUser(), a, B));
+      if (r === "leave" && b === "pay-anyway") return json(res, 200, P.setLeavePaid(needUser(), a, B));
+      if (r === "certificates" && b === "waive") return json(res, 200, P.waiveCertificate(needUser(), a, B));
+      if (r === "certificates" && a) return json(res, 200, P.addCertificate(needUser(), a, B));
+      if (r === "meals" && b === "waive") return json(res, 200, P.waiveMeal(needUser(), a, B));
+      if (r === "extra-pay" && a) return json(res, 200, P.addExtraPay(needUser(), a, B));
+      if (r === "true-hourly") return json(res, 200, P.trueHourly(needUser(), a, q.payDay));
+      if (r === "questions" && !a) { needUser(); return json(res, 200, st.find("questions", (x) => user.isAdmin || x.personId === user.id)); }
+      if (r === "questions" && b === "answer") return json(res, 200, P.answerQuestion(needUser(), a, B));
+      if (r === "questions" && a) return json(res, 200, P.questionDay(needUser(), a, B));
+      if (r === "reminders" && req.method === "POST") return json(res, 200, P.sendReminders(needUser(), B));
       if (r === "leave" && a) return json(res, 200, P.requestLeave(needUser(), a, B));
       if (r === "receipts" && !a) { needUser(); return json(res, 200, st.find("receipts", (x) => user.isAdmin ? (!q.person || x.personId === q.person) : x.personId === user.id)); }
       if (r === "receipts" && b === "decide") return json(res, 200, P.decideReceipt(needUser(), a, B));
@@ -65,12 +82,12 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "recalls") return json(res, 200, P.recalls(needUser()));
       if (r === "jobs" && b === "open-recall") return json(res, 200, P.openRecall(needUser(), a, B));
       if (r === "jobs" && b === "release-recall") return json(res, 200, P.releaseRecall(needUser(), a, B));
-      if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); return json(res, 200, P.viewRun(user, q.payDay)); }
+      if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); const v = P.viewRun(user, q.payDay); return json(res, 200, q.group ? { ...v, weeks: v.weeks.filter((w) => w.group === q.group), problems: v.problems.filter((x) => v.weeks.find((w) => w.personId === x.personId)?.group === q.group) } : v); }
       if (r === "pay-run" && a === "build") return json(res, 200, P.buildRun(needUser(), B.payDay));
-      if (r === "pay-run" && a === "approve") return json(res, 200, P.approveRun(needUser(), B.payDay ?? P.week().payDay, B));
-      if (r === "pay-run" && a === "xero-entered") return json(res, 200, P.markXero(needUser(), B.payDay ?? P.week().payDay));
-      if (r === "xero") return json(res, 200, P.xero(needUser(), q.payDay ?? P.week().payDay));
-      if (r === "xero.csv") { const x = P.xero(needUser(), q.payDay ?? P.week().payDay); res.writeHead(200, { "content-type": "text/csv; charset=utf-8" }); return res.end(x.csv); }
+      if (r === "pay-run" && a === "approve") return json(res, 200, P.approveRun(needUser(), B.payDay ?? P.runPayDay(), B));
+      if (r === "pay-run" && a === "xero-entered") return json(res, 200, P.markXero(needUser(), B.payDay ?? P.runPayDay(), B));
+      if (r === "xero") return json(res, 200, P.xero(needUser(), q.payDay ?? P.runPayDay()));
+      if (r === "xero.csv") { const x = P.xero(needUser(), q.payDay ?? P.runPayDay()); res.writeHead(200, { "content-type": "text/csv; charset=utf-8" }); return res.end(x.csv); }
       if (r === "changed-after-payment") return json(res, 200, P.changed(needUser()));
       if (r === "payslips") return json(res, 200, P.payslips(needUser(), a));
       if (r === "messages") { needUser(); return json(res, 200, st.find("messages", (m) => user.isAdmin ? (!q.person || m.personId === q.person) : m.personId === user.id)); }
