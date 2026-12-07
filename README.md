@@ -15,15 +15,18 @@ Ampy orange + blue, white cards, Day and Night. Layout from the dashboard templa
 Turn it on once: Settings › Pages › Source: Deploy from a branch › Branch `main`, folder `/docs` › Save.
 
 ## Backend (works, made-up data)
-The same processes as the current Finance app, rebuilt from scratch — hours, overtime, leave, hour fixes, sign-off and
-challenges, job bonuses with the profit check and 30-day hold, reviews / bookings / memberships, receipts, the Thursday
-pay run (approve, lock, Xero, payslips), changed-after-payment, messages and an audit log. The list, rule by rule, with
-where each lives and which test checks it: `docs/PROCESSES.md`.
+The same processes as the current Finance app, rebuilt from scratch and following the **Ampy Payroll Manual** — hours
+(45-min lunch rule, weekly and day-by-day overtime, weekend minimums), allowances and overtime meals, leave (balances,
+unpaid when used up, sick certificates), hour fixes, sign-off and challenges, job bonuses (sliding scale from the margin
+before bonus, true cost at burden rate, 30-day hold, recalls), reviews / bookings / memberships, Extra Pay, receipts, the
+Thursday pay run (approve, lock, Xero, detailed payslips), changed-after-payment, messages and an audit log. The list,
+rule by rule, with where each lives and which test checks it — plus the open questions kept as settings:
+`docs/PROCESSES.md`.
 
 ```
 npm start                 # http://localhost:3100 — the API + the prototype page; made-up company seeded on first start
-npm test                  # unit tests on the rules (answers written by hand)
-npm run test:scenarios    # the Test Run: 22 scenarios through the real processes on a fresh made-up company
+npm test                  # unit tests on the rules + the manual's worked examples (answers written by hand)
+npm run test:scenarios    # the Test Run: 63 scenarios through the real processes on a fresh made-up company
 ```
 Pretend login = the `x-user` header (`wren`, `jo`, … or `office`). Every route is listed at the top of `server/api.js`.
 `POST /api/test-run` runs the scenarios on a running server. `PAYROLL_NOW=2026-12-02T18:00 npm start` freezes the clock
