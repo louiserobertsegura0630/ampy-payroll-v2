@@ -115,8 +115,10 @@ test("#29–34 overtime meals on each day's own overtime", () => {
   const meals = (person, paid, waived = []) => mealLines({ person, wages: { days: [{ day: MON, kind: "weekday", paid }] }, waived, settings: S }).reduce((a, l) => a + l.amount, 0);
   assert.equal(meals(TECH, 10.1), 20.6); // #29 2.5 h overtime
   assert.equal(meals(TECH, 9.1), 0); // #30 1.5 h
-  assert.equal(meals(OFFICE, 9.6), 20.75); // #31 office 2 h
-  assert.equal(Math.round(meals(OFFICE, 12.1) * 100) / 100, 37.37); // #32 office 4.5 h
+  const office = (h) => weekHours({ rows: [day(MON, h, "07:00")], days: W, rate: 40, settings: S, person: OFFICE }); // office overtime that day = past 10 h (or outside 7–7)
+  assert.equal(mealLines({ person: OFFICE, wages: office(12), settings: S }).reduce((a, l) => a + l.amount, 0), 20.75); // #31 office 2 h
+  assert.equal(Math.round(mealLines({ person: OFFICE, wages: office(14.5), settings: S }).reduce((a, l) => a + l.amount, 0) * 100) / 100, 37.37); // #32 office 4.5 h
+  assert.deepEqual(mealLines({ person: OFFICE, wages: office(9.6), settings: S }), []); // 9.6 h is still an ordinary office day
   assert.equal(meals(TECH, 10.1, [MON]), 0); // #33 told the day before
   const w = weekHours({ rows: [THU, FRI, MON, TUE, WED].map((d) => day(d, 7.6)), days: W, rate: 40, settings: S, person: TECH, leaveByDay: { [THU]: 3.8 } }); // #34 the week goes over 38 …
   assert.ok(w.buckets.ot1 > 0); assert.deepEqual(mealLines({ person: TECH, wages: w, settings: S }), []); // … but no day past its own finish → no meal

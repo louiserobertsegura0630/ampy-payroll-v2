@@ -13,7 +13,8 @@
 //   · weekly allowances (technicians): tool, industry, licence, in full for any week with hours; none on the offset clause.
 //     All-purpose: each hour paid above 1× adds (weekly allowances ÷ 38) × that hour's multiplier. Apprentices: tool in
 //     full, industry and licence at their year's %.
-//   · overtime meals: on each day's own overtime past that day's ordinary finish (weekly overtime never earns a meal)
+//   · overtime meals: on each day's own overtime past that day's ordinary finish (weekly overtime never earns a meal) —
+//     techs past 7.6 h; office past 10 h or outside 7 am – 7 pm (their ordinary day)
 //   · apprentices are paid at least their year's % of the Grade 5 rate (when the Grade 5 rate is set)
 import { at, dayOf, hoursBetween, isWeekend, weekday, round2 } from "./dates.js";
 
@@ -99,7 +100,7 @@ export function weekHours({ rows, fixes = [], days, rate, settings: s, person = 
     const ord = Math.max(0, Math.min(normal, s.ordinaryWeeklyHours - cum)); cum += normal;
     const t = tiers(normal - ord + dailyExcess, s);
     weekly.ordinary += ord; weekly.ot1 += t.ot1; weekly.ot2 += t.ot2;
-    d.weeklyOt = round2(normal - ord + dailyExcess);
+    d.weeklyOt = round2(normal - ord + dailyExcess); d.officeOt = round2(dailyExcess);
   }
   // daily: each weekday stands alone — hours past 7.6 that day are overtime
   const daily = { ordinary: 0, ot1: 0, ot2: 0 };
@@ -174,12 +175,12 @@ export function allowanceLines({ person, wages, settings: s }) {
   return lines;
 }
 
-/** Overtime meals on each weekday's own overtime past 7.6 h. waived = days an admin ticked "told the day before". */
+/** Overtime meals on each weekday's own overtime (techs past 7.6 h; office past 10 h or outside 7–7). waived = "told the day before". */
 export function mealLines({ person, wages, waived = [], settings: s }) {
   if (person?.isOwner || person?.employmentType === "contractor") return [];
   const office = Boolean(person?.isOffice), out = [];
   for (const d of wages.days.filter((x) => x.kind === "weekday")) {
-    const ot = round2(Math.max(0, d.paid - s.ordinaryDailyHours));
+    const ot = office ? Number(d.officeOt || 0) : round2(Math.max(0, d.paid - s.ordinaryDailyHours));
     if (waived.includes(d.day)) { if (ot > 0) out.push({ kind: "meal", day: d.day, amount: 0, note: "Told the day before — no meal" }); continue; }
     if (office) {
       if (ot > s.meals.office.overHours) out.push({ kind: "meal", day: d.day, amount: s.meals.office.amount, overtime: ot });
