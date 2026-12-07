@@ -7,13 +7,14 @@ import { taxHolding, quarterOf } from "../server/rules/taxholding.js";
 import { jobLabour } from "../server/rules/labour.js";
 import { DEFAULTS as S } from "../server/settings.js";
 
-test("proven finish: last job 2:40 pm + 25 min drive + 10 min unload = 3:15 pm; today or no job times → nothing to prove", () => {
+test("proven finish: last job 2:40 pm + 25 min drive + 6 min = 3:11 pm; today or no job times → nothing to prove; a midnight clock-out counts as none", () => {
   const rows = [{ id: "d", kind: "day", from: "2026-11-30T07:00", to: null }, { jobId: "j", from: "2026-11-30T07:30", to: "2026-11-30T11:30" }, { jobId: "j", from: "2026-11-30T12:15", to: "2026-11-30T14:40" }];
   const p = provenFinish({ day: "2026-11-30", rows, now: "2026-12-02T18:00", person: {}, settings: S });
-  assert.equal(p.finish, "2026-11-30T15:15"); assert.equal(p.note, "Last job finished 2:40 pm + 25 min drive back + 10 min unload");
+  assert.equal(p.finish, "2026-11-30T15:11"); assert.equal(p.note, "Last job finished 2:40 pm + 25 min drive back + 6 min unload");
+  assert.equal(provenFinish({ day: "2026-11-30", rows: [{ ...rows[0], to: "2026-12-01T00:00" }, rows[1], rows[2]], now: "2026-12-02T18:00", person: {}, settings: S }).finish, "2026-11-30T15:11");
   assert.equal(provenFinish({ day: "2026-11-30", rows, now: "2026-11-30T16:00", person: {}, settings: S }), null);
   assert.equal(provenFinish({ day: "2026-11-30", rows: [rows[0]], now: "2026-12-02T18:00", person: {}, settings: S }).finish, null);
-  assert.equal(provenFinish({ day: "2026-11-30", rows, now: "2026-12-02T18:00", person: { driveBackMinutes: 40 }, settings: S }).finish, "2026-11-30T15:30");
+  assert.equal(provenFinish({ day: "2026-11-30", rows, now: "2026-12-02T18:00", person: { driveBackMinutes: 40 }, settings: S }).finish, "2026-11-30T15:26");
   assert.equal(clock("2026-11-30T12:05"), "12:05 pm");
 });
 
@@ -22,11 +23,11 @@ test("left early: weekdays under 7.6 h (not leave, not weekend) ask why", () => 
   assert.deepEqual(shortDays({ days, leaveDays: ["d"], settings: S }).map((d) => d.day), ["a"]);
 });
 
-test("job labour: no timesheets → hours × rate; $50/h tech, 42 h week (2 at 1.5×, 2 at 2×) → factor 2,250 ÷ 2,100; 10 job hours cost $535.71", () => {
+test("job labour: no burden rate yet → hours × pay rate (flagged); $50/h tech, 42 h week (2 at 1.5×, 2 at 2×) → factor 2,250 ÷ 2,100; 10 job hours cost $535.71", () => {
   const people = { t: { id: "t", rate: 50 } };
   assert.equal(jobLabour({ job: { id: "j", hoursByPerson: { t: 4 } }, timesheets: [], people, settings: S }).labour, 200);
   const days = ["2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02"];
-  const ts = days.map((d) => ({ personId: "t", from: `${d}T07:00`, to: `${d}T15:54` })); // 8.4 h paid × 5 = 42 h
+  const ts = days.map((d) => ({ personId: "t", from: `${d}T07:00`, to: `${d}T15:59` })); // 8.98 h − 35 min lunch = 8.4 h paid × 5 = 42 h
   ts.push({ personId: "t", jobId: "j", from: "2026-12-01T07:00", to: "2026-12-01T12:00" }, { personId: "t", jobId: "j", from: "2026-12-02T07:00", to: "2026-12-02T12:00" });
   const r = jobLabour({ job: { id: "j" }, timesheets: ts, people, settings: S });
   assert.equal(r.hours, 10); assert.equal(r.base, 500); assert.equal(r.labour, 535.71); assert.equal(r.overtimeExtra, 35.71);
