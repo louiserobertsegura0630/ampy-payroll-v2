@@ -48,7 +48,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .num { font-variant-numeric: tabular-nums; }
 
 .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100%; }
-.side { background: var(--side-bg); color: var(--side-ink); border-right: 1px solid var(--line); padding-block: 18px 24px; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: 14px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.side { background: var(--side-bg); color: var(--side-ink); border-right: 1px solid var(--line); padding-block: 18px 24px; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: 14px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.side::-webkit-scrollbar { display: none; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-family: var(--font-display); font-weight: 800; font-size: 18px; color: var(--orange); }
 .brand i { width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--orange) 0 50%, var(--blue) 50% 100%); display: inline-block; }
 .brand small { display: block; font-weight: 600; font-size: 10.5px; color: var(--mute); letter-spacing: .06em; text-transform: uppercase; }
@@ -114,9 +115,10 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .chart .hit { fill: transparent; }
 .tip { position: absolute; transform: translate(-50%, -110%); background: var(--ink); color: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .tip b { font-weight: 800; }
-.donut { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
-.donut svg { width: 150px; height: 150px; }
-.donut .seg1 { stroke: var(--chart-1); } .donut .seg2 { stroke: var(--chart-2); } .donut .seg3 { stroke: var(--chart-3); }
+.donut { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.donut svg { width: 150px; height: 150px; flex: none; }
+.donut .legend { flex: 1 1 170px; min-width: 0; }
+.donut .seg1 { stroke: var(--chart-1); } .donut .seg2 { stroke: var(--chart-2); } .donut .seg3 { stroke: var(--chart-3); } .donut .seg4 { stroke: var(--mute); }
 .donut circle { fill: none; stroke-width: 22; }
 .donut .mid { font-family: var(--font-display); font-weight: 800; font-size: 26px; fill: var(--ink); }
 .legend { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-sm); }
@@ -233,6 +235,34 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 .switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
 .switch input { width: 18px; height: 18px; accent-color: var(--orange); }
 .secttl .mute { font-size: var(--t-sm); }
+/* Short screens (iPad landscape, small laptops): tighten the sidebar so it never needs to scroll */
+@media (max-height: 900px) { .side { padding-block: 12px 14px; } .brand { padding-bottom: 8px; } .nav button { padding-block: 6px; } .side .sec { padding: 8px 12px 2px; } .side .foot { padding-top: 8px; gap: 6px; } }
+@media (max-height: 760px) { .nav button { padding-block: 4px; font-size: 13px; } .side .sec { padding-top: 6px; } .brand { font-size: 16px; padding-bottom: 4px; } .brand i { width: 24px; height: 24px; } }
+/* Bonus cards: "How this was worked out", flags, missed money */
+.work { border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-sm); }
+.work summary { cursor: pointer; font-weight: 700; color: var(--blue-ink); }
+.work .lines { margin-top: 6px; }
+.work .lines .l { padding: 5px 0; }
+.work .lines .l.sub { color: var(--mute); padding-left: 12px; }
+.work .formula { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-variant-numeric: tabular-nums; }
+.flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.jcard .amt.miss { color: var(--bad); font-size: var(--t-md); }
+/* Pay Run: Thursday check (each person opens to show their days) */
+.table tr.more > td { background: var(--soft); padding: 10px 12px 14px; }
+.table tr.more .table td, .table tr.more .table th { padding: 8px 6px; }
+.table tr.more:hover { background: transparent; }
+.chk { white-space: nowrap; }
+.chk .act + .act { margin-left: 4px; }
+.act.plain { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+/* Grow My Pay: two lines (Now / Target) over a year */
+.chart .gline { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .gline.now { stroke: var(--chart-2); }
+.chart .gline.target { stroke: var(--chart-1); stroke-dasharray: 7 5; }
+.glegend { display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--t-sm); color: var(--mute); }
+.glegend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+/* Settings: trade targets */
+.targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.targets label span.unit { color: var(--mute); font-weight: 600; }
 /* Motion: tiles, cards and rows rise in; the line draws itself; the donut fills; numbers count up (JS). */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -303,15 +333,17 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 <script>
 (function () {
   // ---------- made-up data (nobody real) ----------
-  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 8:00 am" };
+  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 2:00 pm", opens: "when you clock off Wednesday, or 5 pm" };
   const DAYS = ["Thu 26 Nov", "Fri 27 Nov", "Sat 28 Nov", "Sun 29 Nov", "Mon 30 Nov", "Tue 1 Dec", "Wed 2 Dec"];
-  const mk = (id, name, role, rate, hours, bonuses, moneyBack, reviews) => ({ id, name, role, rate, hours, bonuses, moneyBack, reviews });
+  // bonuses = job lines "to you" (super already taken out of the pot); reviews = how many Google reviews ($30 pot → $26.79 + super)
+  const mk = (id, name, role, rate, hours, bonuses, moneyBack, reviews, extra = {}) => ({ id, name, role, rate, hours, bonuses, moneyBack, reviews, group: "tech", allowances: [], leave: [], ...extra });
+  const AL = (tool, industry, licence, allPurpose) => [["Tool allowance", tool], ["Industry allowance", industry], ["Licence allowance", licence], ["All-purpose allowance", allPurpose]].filter(([, a]) => a).map(([name, amount]) => ({ name, amount }));
   const PEOPLE = [
-    mk("wren", "Wren Hale", "Electrician", 55, [8.2, 7.9, 0, 0, 8.5, 9.1, 6.2], [{ job: "#4102", kind: "Sale 5%", amt: 212.5 }, { job: "#4102", kind: "Install 5%", amt: 212.5 }, { job: "#4088", kind: "Install 2.5%", amt: 98.4 }], [{ shop: "Rexel Bendigo", amt: 86.4, job: "#4102" }], 2),
-    mk("jo", "Jo Park", "Apprentice (yr 3)", 32, [7.6, 7.6, 0, 0, 7.6, 8.4, 7.6], [{ job: "#4088", kind: "Install 2.5%", amt: 59.0 }], [], 0),
-    mk("sam", "Sam Reyes", "HVAC Technician", 58, [8.0, 8.0, 4.0, 0, 8.0, 8.0, 8.0], [{ job: "#4110", kind: "Sale 5%", amt: 180.0 }, { job: "#4110", kind: "Install 5%", amt: 180.0 }], [{ shop: "BP Golden Square", amt: 72.15, job: "—" }], 1),
-    mk("alex", "Alex Moss", "CSR (office)", 34, [7.6, 7.6, 0, 0, 7.6, 7.6, 7.6], [{ job: "7 bookings", kind: "Booking $5", amt: 35.0 }], [], 1),
-    mk("tilly", "Tilly Marsh", "Electrician", 55, [0, 7.6, 0, 0, 7.6, 7.6, 7.6], [], [], 0),
+    mk("wren", "Wren Hale", "Electrician", 55, [8.2, 7.9, 0, 0, 8.5, 9.1, 6.2], [{ job: "#4102", kind: "sales", amt: 189.73 }, { job: "#4102", kind: "install", amt: 189.73 }, { job: "#4088", kind: "sales", amt: 122.77 }, { job: "#4088", kind: "install", amt: 98.21 }], [{ shop: "Rexel Bendigo", amt: 86.4, job: "#4102" }], 2, { trade: "Electrical", allowances: AL(22.31, 41.41, 40.29, 13.55) }),
+    mk("jo", "Jo Park", "Apprentice (yr 3)", 32, [7.6, 7.6, 0, 0, 7.6, 8.4, 7.6], [{ job: "#4088", kind: "install", amt: 24.55 }], [], 0, { trade: "Electrical", allowances: AL(22.31, 28.99, 28.2, 2.51) }),
+    mk("sam", "Sam Reyes", "HVAC Technician", 58, [8.0, 8.0, 4.0, 0, 8.0, 8.0, 8.0], [{ job: "#4110", kind: "sales", amt: 147.32 }, { job: "#4110", kind: "install", amt: 147.32 }], [], 0, { trade: "HVAC", allowances: AL(22.31, 41.41, 40.29, 27.37) }),
+    mk("alex", "Alex Moss", "CSR (office)", 34, [7.6, 7.6, 0, 0, 7.6, 7.6, 7.6], [{ job: "#4140", kind: "booking", amt: 4.46 }], [], 1, { group: "office", trade: "Office" }),
+    mk("tilly", "Tilly Marsh", "Electrician", 55, [0, 7.6, 0, 0, 7.6, 7.6, 7.6], [{ job: "#4170", kind: "install", amt: 89.29 }], [], 0, { trade: "Electrical", allowances: AL(22.31, 41.41, 40.29, 0), leave: [{ day: 0, kind: "leave", label: "Annual leave · 7.6 h", hours: 7.6, amount: 418 }, { day: 0, kind: "leave-loading", label: "Leave loading 17.5%", hours: 0, amount: 73.15 }] }),
   ];
   const PAST = [
     { payDay: "Thu 26 Nov", total: 2410.2, hours: 38.0, tax: 512.0 }, { payDay: "Thu 19 Nov", total: 2184.0, hours: 36.7, tax: 441.0 },
@@ -321,14 +353,14 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 
   // ---------- state kept in the browser (per viewer) ----------
   const KEY = "ampy-payroll-v2-proto";
-  const def = () => ({ user: null, side: "staff", me: "wren", theme: null, days: {}, sign: {}, flags: [], fixes: [], receipts: [], leave: [], approved: false, reminders: 0 });
+  const def = () => ({ user: null, side: "staff", me: "wren", theme: null, days: {}, sign: {}, flags: [], fixes: [], receipts: [], leave: [], approved: false, reminders: 0, questions: [], certs: {}, targets: { Electrical: 65, Plumbing: 60, HVAC: 50, Solar: 50 } });
   let S = def();
   try { S = { ...def(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
   // ---------- live backend (when this page is served by server/index.js the API is the truth; otherwise built-in data) ----------
   const DAYS_ISO = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
-  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null, cards: [], balance: null, recalls: [], score: null, team: [], tax: null };
+  const API = { live: false, user: null, weeks: {}, fixes: [], challenges: [], receipts: [], leave: [], payslips: [], run: null, cards: [], balance: null, recalls: [], score: null, team: [], tax: null, trueHourly: null, grow: null, settings: null, questions: [] };
   const SCORE = { days: 90 };
   async function api(path, body) {
     const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(API.user ? { "x-user": API.user } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -342,9 +374,14 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const reviews = w.lines.filter((l) => l.kind === "review").reduce((a, l) => a + l.pay, 0);
     const finished = hours.filter((h) => h > 0).length;
     const done = w.dayStates.filter((d, i) => hours[i] > 0 && d.state !== "waiting").length;
-    const b = w.wages.buckets;
-    return { hours, worked: w.wages.hours, ord: b.ordinary, ot1: b.ot1 + b.weekend, ot2: b.ot2 + b.holiday, wages: w.wages.total + w.leave.total, leave: w.leave.total, bonuses, reviews, moneyBack: w.moneyBack, total: w.total, tax: w.tax, sup: w.superTotal, done, finished, net: w.net, lines: w.lines, heldLines: w.heldLines, rolledLines: w.rolledLines, signState: w.signState, locked: w.locked, payDay: w.week.payDay };
+    const b = w.wages.buckets; // ordinary, ot1, ot2, saturday1, saturday2, sunday, holiday, officeSaturday (there is no "weekend" bucket)
+    const n = (x) => Number(x) || 0;
+    return { hours, worked: w.wages.hours, ord: n(b.ordinary), ot1: r2(n(b.ot1) + n(b.saturday1)), ot2: r2(n(b.ot2) + n(b.saturday2) + n(b.sunday) + n(b.holiday)), officeSat: n(b.officeSaturday), method: w.wages.method,
+      wages: w.wages.total, leave: w.leave.total, leaveLines: w.leave.lines || [], allowances: (w.allowances || []).map((a) => ({ name: allowanceName(a.name), amount: a.amount })), allowanceTotal: n(w.allowanceTotal), meals: w.meals || [], mealTotal: n(w.mealTotal), extraPay: n(w.extraPay), extraLines: w.lines.filter((l) => l.kind === "extra-pay"), adjustments: n(w.adjustments),
+      bonuses, reviews, moneyBack: w.moneyBack, total: w.total, tax: w.tax, sup: w.superTotal, done, finished, net: w.net, lines: w.lines, heldLines: w.heldLines, rolledLines: w.rolledLines, signState: w.signState, locked: w.locked, payDay: w.week.payDay,
+      certMissing: w.certMissing || [], stillClockedIn: Boolean(w.stillClockedIn), stillClockedInText: w.stillClockedInText || null, group: w.group, days: w.wages.days, questions: w.questions || [] };
   }
+  const allowanceName = (k) => ({ tool: "Tool allowance", industry: "Industry allowance", licence: "Licence allowance", "all-purpose": "All-purpose allowance" }[k] || (String(k)[0] || "").toUpperCase() + String(k).slice(1) + (/allowance/i.test(k) ? "" : " allowance"));
   async function loadLive() {
     API.user = S.user.role === "office" ? "office" : S.me;
     const ppl = await api("/api/people");
@@ -352,10 +389,11 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const weeks = await Promise.all(ids.map((id) => api(`/api/my-week/${id}`)));
     API.weeks = Object.fromEntries(weeks.map((w) => [w.personId, w]));
     PEOPLE.length = 0;
-    for (const p of ppl) { const w = API.weeks[p.id]; PEOPLE.push({ id: p.id, name: p.name, role: p.role, rate: p.rate ?? 0, hours: w ? w.wages.days.map((d) => d.paid) : [0, 0, 0, 0, 0, 0, 0], bonuses: w ? w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).map((l) => ({ job: l.jobNumber || l.kind, kind: l.kind, amt: l.pay })) : [], moneyBack: w ? w.lines.filter((l) => l.kind === "reimbursement").map((l) => ({ shop: l.note, amt: l.pay, job: "—" })) : [], reviews: w ? w.lines.filter((l) => l.kind === "review").length : 0 }); }
-    if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run, API.recalls] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run"), api("/api/recalls")]);
+    for (const p of ppl) { const w = API.weeks[p.id]; PEOPLE.push({ id: p.id, name: p.name, role: p.role, rate: p.rate ?? 0, hours: w ? w.wages.days.map((d) => d.paid) : [0, 0, 0, 0, 0, 0, 0], bonuses: w ? w.lines.filter((l) => BONUS_KINDS.includes(l.kind)).map((l) => ({ job: l.jobNumber || l.kind, kind: l.kind, amt: l.pay })) : [], moneyBack: w ? w.lines.filter((l) => l.kind === "reimbursement").map((l) => ({ shop: l.note, amt: l.pay, job: "—" })) : [], reviews: w ? w.lines.filter((l) => l.kind === "review").length : 0, group: w ? w.group : p.group || "tech", trade: p.trade || null, allowances: [], leave: [] }); }
+    if (S.user.role === "office") [API.fixes, API.challenges, API.receipts, API.leave, API.run, API.recalls, API.questions] = await Promise.all([api("/api/hour-fixes"), api("/api/challenges"), api("/api/receipts"), api("/api/leave"), api("/api/pay-run"), api("/api/recalls"), api("/api/questions")]);
+    API.settings = await api("/api/settings"); // staff get just the pay day and the trade targets
     const viewed = S.me && PEOPLE.some((p) => p.id === S.me) ? S.me : PEOPLE[0]?.id;
-    if (viewed) [API.cards, API.balance, API.score, API.team] = await Promise.all([api(`/api/bonus-cards/${viewed}`), api(`/api/leave-balance/${viewed}`), api(`/api/scorecard/${viewed}?days=${SCORE.days}`), api(`/api/team-board?days=${SCORE.days}`)]);
+    if (viewed) [API.cards, API.balance, API.score, API.team, API.trueHourly, API.grow] = await Promise.all([api(`/api/bonus-cards/${viewed}`), api(`/api/leave-balance/${viewed}`), api(`/api/scorecard/${viewed}?days=${SCORE.days}`), api(`/api/team-board?days=${SCORE.days}`), api(`/api/true-hourly/${viewed}`), api(`/api/grow-my-pay/${viewed}?days=${SCORE.days}`)]);
     if (S.user.role === "office") API.tax = await api("/api/tax-holding");
     else [API.receipts, API.leave, API.payslips] = await Promise.all([api("/api/receipts"), api("/api/leave"), api(`/api/payslips/${S.me}`)]);
   }
@@ -363,47 +401,101 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   async function act(path, body, okText) { try { await api(path, body); if (okText) toast(okText); await render(); return true; } catch (e) { toast(e.message); return false; } }
   const approved = () => (API.live ? Boolean(API.run && API.run.run.state !== "draft") : S.approved);
 
-  const st4 = (f, p, h, b, extra = {}) => [{ key: "finished", label: "Job Finished", done: f }, { key: "paid", label: "Customer Paid", done: p }, { key: "hold", label: extra.recall ? "Recall Open" : "30-Day Hold", done: h, detail: extra.recall ? "frozen" : extra.ends ? "ends " + extra.ends : null, blocked: Boolean(extra.recall) }, { key: "bonus", label: "Bonus Paid", done: b, detail: extra.pays ? "pays " + extra.pays : null, none: Boolean(extra.none) }].map((x, i, a) => ({ ...x, current: i === a.findIndex((y) => !y.done) }));
-  const SAMPLE_CARDS = [
-    { jobId: "j4102", jobNumber: "#4102", trade: "Electrical", margin: 66.98, target: 65, floor: 55, share: 1, group: "this-week", payDay: "2026-12-03", reason: "Electrical · needs 65% after bonus · this job 66.98% ✓", receiptCost: 78.55, lines: [{ kind: "sales", fullPot: 212.5, pot: 212.5, pay: 189.73 }, { kind: "install", fullPot: 212.5, pot: 212.5, pay: 189.73 }], missed: [], stage: st4(true, true, true, false, { pays: "2026-12-03" }) },
-    { jobId: "j4088", jobNumber: "#4088", trade: "Electrical", margin: 63.33, target: 65, floor: 55, share: 0.833, group: "this-week", payDay: "2026-12-03", reason: "Profit 63.33% — 1.67 under 65%, so 83% of the jar", lines: [{ kind: "sales", fullPot: 150, pot: 124.95, pay: 111.56 }, { kind: "install", fullPot: 120, pot: 99.96, pay: 89.25, sharePct: 80 }], missed: [], stage: st4(true, true, true, false, { pays: "2026-12-03" }) },
-    { jobId: "j4121", jobNumber: "#4121", trade: "Electrical", margin: 73.33, target: 65, floor: 55, share: 1, group: "held", payDay: "2026-12-31", reason: "Electrical · needs 65% after bonus · this job 73.33% ✓", lines: [{ kind: "sales", fullPot: 90, pot: 90, pay: 80.36 }, { kind: "install", fullPot: 90, pot: 90, pay: 80.36 }], missed: [], stage: st4(true, true, false, false, { ends: "2026-12-30", pays: "2026-12-31" }) },
-    { jobId: "j4155", jobNumber: "#4155", trade: "Electrical", margin: 66.92, target: 65, floor: 55, group: "held", payDay: "2026-11-19", reason: "Recall open — frozen until an admin releases it", recallOpen: true, lines: [], missed: [], stage: st4(true, true, false, false, { recall: true }) },
-    { jobId: "j1950", jobNumber: "#1950", trade: "Electrical", margin: 69.17, target: 65, floor: 55, group: "missed", payDay: null, reason: "Old system job (before #2000) — never earns a bonus", lines: [], missed: [{ kind: "sales", reason: "Old system job (before #2000) — never earns a bonus" }], stage: st4(true, true, false, false, { none: true }) },
-  ];
+  const st4 = (f, p, h, b, extra = {}) => [{ key: "finished", label: "Job Finished", done: f }, { key: "paid", label: "Customer Paid", done: p }, { key: "hold", label: extra.recall ? "Recall Open" : "30-Day Hold", done: h, detail: extra.recall ? "frozen" : extra.ends ? "ends " + extra.ends : null, blocked: Boolean(extra.recall) }, { key: "bonus", label: "Bonus Paid", done: b, detail: extra.none ? null : extra.recall ? "after the recall is done" : extra.pays ? "pays " + extra.pays : null, none: Boolean(extra.none) }].map((x, i, a) => ({ ...x, current: i === a.findIndex((y) => !y.done) }));
+  // working = "How this was worked out" (same shape as the backend's card.working)
+  const WK = (subtotal, costParts, marginBefore, target, floor, share, formula, marginAfter, sale, install, drops = []) => ({ subtotal, costParts, trueCost: Math.round(Object.values(costParts).reduce((a, b) => a + b, 0) * 100) / 100, marginBefore, bonusPct: 10, fullBonus: subtotal / 10, baseTarget: target + drops.reduce((a, d) => a + d.points, 0), drops, target, floor, share, formula, marginAfter, jars: { sale: { full: sale[0], now: sale[1] }, install: { full: install[0], now: install[1] } } });
+  const CARD = (o) => ({ target: 65, floor: 55, trade: "Electrical", lines: [], estimate: [], missed: [], missedMoney: 0, partBonus: false, flags: [], receiptCost: 0, recallOpen: false, ...o });
+  const J4088 = (lines, missedMoney) => CARD({ jobId: "j4088", jobNumber: "#4088", marginBefore: 73.33, margin: 64.17, share: 0.9167, group: "this-week", payDay: "2026-12-03", partBonus: true, missedMoney, reason: "Margin before bonus 73.33% — (73.33 − 55) ÷ (10 + 10) = 91.67% of each jar", lines, working: WK(3000, { cost: 800 }, 73.33, 65, 55, 0.9167, "(73.33 − 55) ÷ (10 + 10) = 91.67% of each jar", 64.17, [150, 137.5], [150, 137.5]), stage: st4(true, true, true, false, { ends: "2026-12-03", pays: "2026-12-03" }) });
+  const SAMPLE_CARDS = {
+    wren: [
+      CARD({ jobId: "j4102", jobNumber: "#4102", marginBefore: 76.98, margin: 66.98, share: 1, group: "this-week", payDay: "2026-12-03", reason: "Electrical · needs 65% after bonus · this job 66.98% ✓", receiptCost: 78.55, lines: [{ kind: "sales", fullPot: 212.5, pot: 212.5, pay: 189.73 }, { kind: "install", fullPot: 212.5, pot: 212.5, pay: 189.73, sharePct: 100 }], working: WK(4250, { cost: 900, receipts: 78.55 }, 76.98, 65, 55, 1, "76.98% − 10% bonus = 66.98% ≥ 65% target → full jars", 66.98, [212.5, 212.5], [212.5, 212.5]), stage: st4(true, true, true, false, { ends: "2026-12-02", pays: "2026-12-03" }) }),
+      J4088([{ kind: "sales", fullPot: 150, pot: 137.5, pay: 122.77 }, { kind: "install", fullPot: 120, pot: 110, pay: 98.21, sharePct: 80 }], 20.09),
+      CARD({ jobId: "j1950", jobNumber: "#1950", marginBefore: 79.17, margin: 69.17, group: "missed", payDay: "2026-11-26", reason: "Old system job (before #2000) — never earns a bonus", missed: [{ kind: "sales", reason: "Old system job (before #2000) — never earns a bonus" }], working: WK(2400, { cost: 500 }, 79.17, 65, 55, 1, "79.17% − 10% bonus = 69.17% ≥ 65% target → full jars", 69.17, [120, 120], [120, 120]), stage: st4(true, true, true, false, { ends: "2026-11-21", pays: "2026-11-26", none: true }) }),
+    ],
+    jo: [J4088([{ kind: "install", fullPot: 30, pot: 27.5, pay: 24.55, sharePct: 20 }], 2.24)],
+    sam: [CARD({ jobId: "j4110", jobNumber: "#4110", trade: "HVAC", target: 50, floor: 40, marginBefore: 58.33, margin: 49.17, share: 0.9167, group: "this-week", payDay: "2026-12-03", partBonus: true, missedMoney: 26.78, reason: "Margin before bonus 58.33% — (58.33 − 40) ÷ (10 + 10) = 91.67% of each jar", lines: [{ kind: "sales", fullPot: 180, pot: 165, pay: 147.32 }, { kind: "install", fullPot: 180, pot: 165, pay: 147.32, sharePct: 100 }], working: WK(3600, { cost: 1500 }, 58.33, 50, 40, 0.9167, "(58.33 − 40) ÷ (10 + 10) = 91.67% of each jar", 49.17, [180, 165], [180, 165]), stage: st4(true, true, true, false, { ends: "2026-12-02", pays: "2026-12-03" }) })],
+    alex: [],
+    tilly: [
+      CARD({ jobId: "j4170", jobNumber: "#4170", marginBefore: 80, margin: 70, share: 1, group: "this-week", payDay: "2026-12-03", reason: "Electrical · needs 65% after bonus · this job 70% ✓", lines: [{ kind: "install", fullPot: 100, pot: 100, pay: 89.29, sharePct: 100 }], working: WK(2000, { cost: 400 }, 80, 65, 55, 1, "80% − 10% bonus = 70% ≥ 65% target → full jars", 70, [100, 100], [100, 100]), stage: st4(true, true, true, false, { ends: "2026-12-02", pays: "2026-12-03" }) }),
+      CARD({ jobId: "j4155", jobNumber: "#4155", marginBefore: 76.92, margin: 66.92, group: "held", payDay: "2026-11-19", reason: "Recall open — frozen until an admin releases it", recallOpen: true, estimate: [{ kind: "sales", fullPot: 130, pot: 130, pay: 116.07 }, { kind: "install", fullPot: 130, pot: 130, pay: 116.07, sharePct: 100 }], working: WK(2600, { cost: 600 }, 76.92, 65, 55, 1, "76.92% − 10% bonus = 66.92% ≥ 65% target → full jars", 66.92, [130, 130], [130, 130]), stage: st4(true, true, false, false, { recall: true, pays: "2026-11-19" }) }),
+      CARD({ jobId: "j4121", jobNumber: "#4121", marginBefore: 83.33, margin: 73.33, group: "ongoing", payDay: null, reason: "Waiting — not paid in full yet (deposits don't count)", estimate: [{ kind: "sales", fullPot: 90, pot: 90, pay: 80.36 }, { kind: "install", fullPot: 90, pot: 90, pay: 80.36, sharePct: 100 }], working: WK(1800, { cost: 300 }, 83.33, 65, 55, 1, "83.33% − 10% bonus = 73.33% ≥ 65% target → full jars", 73.33, [90, 90], [90, 90]), stage: st4(true, false, false, false) }),
+      CARD({ jobId: "j4130", jobNumber: "#4130", marginBefore: 77.78, margin: 77.78, share: 0, group: "missed", payDay: "2026-12-03", reason: "Job under the $1000 minimum (before GST)", missed: [{ kind: "sales", reason: "Job under the $1000 minimum (before GST)" }], working: WK(900, { cost: 200 }, 77.78, 65, 55, 0, "Under the $1000 minimum → no bonus", 77.78, [45, 0], [45, 0]), stage: st4(true, true, true, false, { ends: "2026-12-03", pays: "2026-12-03", none: true }) }),
+    ],
+  };
   const SAMPLE_BALANCE = { annual: 60.8, sick: 38, asAt: "2026-12-02" };
   const RULES = { jarPct: 5, superPct: 12, target: 65, floor: 55 };
-  const mkScore = (personId, name, role, measures, basis, teamBoard = false) => ({ personId, name, role, days: 90, teamBoard, measures, met: measures.filter((m) => m.status === "met").length, of: measures.filter((m) => m.status !== "none").length, basis: { ...basis, days: 90 }, rules: RULES });
+  const mkScore = (personId, name, role, trade, measures, basis, teamBoard = false) => ({ personId, name, role, trade, days: 90, teamBoard, measures, basis: { ...basis, days: 90 }, rules: RULES });
   const G = (key, label, value, goal, unit, status, extra = {}) => ({ key, label, value, goal, unit, status, ...extra });
+  const MEM = (value) => G("memberships", "Memberships sold", value, 25.71, "", "below");
   const SAMPLE_SCORES = [
-    mkScore("wren", "Wren Hale", "Electrician", [G("accepted", "Quotes accepted", 70, 70, "%", "met", { count: "7 of 10 quotes" }), G("options", "Options per quote", 4, 4, "", "met"), G("averageSale", "Average sale", 3000, 3000, "$", "met"), G("profit", "Profit after bonus", 65.16, 65, "%", "met", { count: "2 jobs" }), G("recalls", "Recalls", 0, 0, "", "met"), G("memberships", "Memberships sold (last 30 days)", 2, 8, "", "below", { note: "Target only — what hitting it gives is still to confirm" })], { quotes: 10, sold: 7, soldValue: 21000 }, true),
-    mkScore("jo", "Jo Park", "Apprentice (yr 3)", [G("accepted", "Quotes accepted", null, 70, "%", "none", { count: "0 of 0 quotes" }), G("profit", "Profit after bonus", 63.33, 65, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met")], { quotes: 0, sold: 0, soldValue: 0 }),
-    mkScore("sam", "Sam Reyes", "HVAC Technician", [G("accepted", "Quotes accepted", 75, 70, "%", "met", { count: "6 of 8 quotes" }), G("options", "Options per quote", 4.25, 4, "", "met"), G("averageSale", "Average sale", 4000, 3000, "$", "met"), G("profit", "Profit after bonus", 48.33, 65, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met"), G("memberships", "Memberships sold (last 30 days)", 0, 8, "", "below")], { quotes: 8, sold: 6, soldValue: 24000 }, true),
-    mkScore("alex", "Alex Moss", "CSR (office)", [G("booking", "Calls booked", 90, 90, "%", "met", { count: "18 of 20 calls" })], { quotes: 0, sold: 0, soldValue: 0 }),
-    mkScore("tilly", "Tilly Marsh", "Electrician", [G("accepted", "Quotes accepted", 50, 70, "%", "below", { count: "3 of 6 quotes" }), G("options", "Options per quote", 3, 4, "", "below"), G("averageSale", "Average sale", 2133.33, 3000, "$", "below"), G("profit", "Profit after bonus", 69.51, 65, "%", "met", { count: "4 jobs" }), G("recalls", "Recalls", 1, 0, "", "below"), G("memberships", "Memberships sold (last 30 days)", 0, 8, "", "below")], { quotes: 6, sold: 3, soldValue: 6400 }),
+    mkScore("wren", "Wren Hale", "Electrician", "Electrical", [G("accepted", "Quotes accepted", 70, 70, "%", "met", { count: "7 of 10 quotes" }), G("options", "Options per quote", 4, 4, "", "met"), G("averageSale", "Average sale", 3000, 3000, "$", "met"), G("profit", "Profit after bonus", 65.58, 65, "%", "met", { count: "2 jobs" }), G("recalls", "Recalls", 0, 0, "", "met"), MEM(2)], { quotes: 10, sold: 7, soldValue: 21000 }, true),
+    mkScore("jo", "Jo Park", "Apprentice (yr 3)", "Electrical", [G("accepted", "Quotes accepted", null, 70, "%", "none", { count: "0 of 0 quotes" }), G("options", "Options per quote", null, 4, "", "none"), G("averageSale", "Average sale", null, 3000, "$", "none"), G("profit", "Profit after bonus", 64.17, 65, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met"), MEM(0)], { quotes: 0, sold: 0, soldValue: 0 }),
+    mkScore("sam", "Sam Reyes", "HVAC Technician", "HVAC", [G("accepted", "Quotes accepted", 75, 70, "%", "met", { count: "6 of 8 quotes" }), G("options", "Options per quote", 4.25, 4, "", "met"), G("averageSale", "Average sale", 4000, 3000, "$", "met"), G("profit", "Profit after bonus", 49.17, 50, "%", "below", { count: "1 job" }), G("recalls", "Recalls", 0, 0, "", "met"), MEM(0)], { quotes: 8, sold: 6, soldValue: 24000 }, true),
+    mkScore("alex", "Alex Moss", "CSR (office)", "Office", [G("booking", "Calls booked", 90, 90, "%", "met", { count: "18 of 20 calls" })], { quotes: 0, sold: 0, soldValue: 0 }),
+    mkScore("tilly", "Tilly Marsh", "Electrician", "Electrical", [G("accepted", "Quotes accepted", 50, 70, "%", "below", { count: "3 of 6 quotes" }), G("options", "Options per quote", 3, 4, "", "below"), G("averageSale", "Average sale", 2133.33, 3000, "$", "below"), G("profit", "Profit after bonus", 72.01, 65, "%", "met", { count: "4 jobs" }), G("recalls", "Recalls", 1, 0, "", "below"), MEM(0)], { quotes: 6, sold: 3, soldValue: 6400 }),
   ];
+  /** Trade targets: live = the backend's settings; built-in = kept in this browser (Settings › Trade Targets). */
+  const TARGETS = () => (API.live ? (API.settings && API.settings.profitTargets) || (API.score && API.score.trade ? { [API.score.trade]: API.score.rules.target } : {}) : S.targets);
+  /** Built-in scorecard for the chosen period: profit goal = the trade's target; memberships goal = 2 a week × days. Other numbers are the 90-day sample. */
+  function scoreLocal(c) {
+    const days = SCORE.days, t = TARGETS()[c.trade] ?? 65, memGoal = Math.round((2 * days / 7) * 100) / 100;
+    const measures = c.measures.map((m) => (m.key === "profit" ? { ...m, goal: t, status: m.value == null ? "none" : m.value >= t ? "met" : "below", note: `${c.trade} target` } : m.key === "memberships" ? { ...m, goal: memGoal, status: m.value >= memGoal ? "met" : "below", note: `2 a week × ${days} days` } : m));
+    return { ...c, days, measures, met: measures.filter((m) => m.status === "met").length, of: measures.filter((m) => m.status !== "none").length, rules: { ...RULES, target: t, floor: t - 10 } };
+  }
   const SAMPLE_TAX = { runs: [{ runId: "s1", payDay: "2026-11-26", quarter: "2026 Q4", payg: 2655.4, super: 1219.85, total: 3875.25, setAside: true, setAsideBy: "office" }, { runId: "s2", payDay: "2026-11-19", quarter: "2026 Q4", payg: 2412.1, super: 1150.3, total: 3562.4, setAside: true, setAsideBy: "office" }], quarters: [{ quarter: "2026 Q4", payg: 5067.5, super: 2370.15, total: 7437.65, notSetAside: 0 }] };
 
-  // ---------- prototype pay rules (NOT the real award rules) ----------
+  // ---------- built-in pay rules (a short copy of the backend's: Hours and Overtime, allowances, leave, tax estimate) ----------
   const money = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const h1 = (n) => Number(n).toFixed(2) + " h";
+  const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   function dayHoursLocal(p, i) { const f = S.fixes.find((x) => x.who === p.id && x.day === i && x.state === "approved"); return f ? f.hours : p.hours[i]; }
   const dayHours = (p, i) => (API.live && API.weeks[p.id] ? API.weeks[p.id].wages.days[i].paid : dayHoursLocal(p, i));
   const week = (p) => (API.live && API.weeks[p.id] ? mapWeek(API.weeks[p.id]) : weekLocal(p));
+  const DAY_KIND = ["weekday", "weekday", "saturday", "sunday", "weekday", "weekday", "weekday"];
+  const TAX_BRACKETS = [[350, 0], [700, 0.19], [1800, 0.325], [Infinity, 0.37]];
+  const taxEstimate = (t) => { let left = Math.max(0, t), prev = 0, tax = 0; for (const [upTo, rate] of TAX_BRACKETS) { const band = Math.min(left, upTo - prev); tax += band * rate; left -= band; prev = upTo; if (left <= 0) break; } return r2(tax); };
+  /** Weekdays: overtime past 7.6 h a day OR past 38 h a week (leave counts), whichever pays more — first 2 h at 1.5×, then 2×.
+   *  Saturday: first 2 h at 1.5×, then 2×. Sunday: 2×. */
+  function wagesLocal(p, hours) {
+    const wk = hours.map((h, i) => (DAY_KIND[i] === "weekday" ? h : 0)), wkTotal = wk.reduce((a, b) => a + b, 0);
+    const leaveH = (p.leave || []).reduce((a, l) => a + l.hours, 0), sat = hours[2], sun = hours[3];
+    const wOt = Math.min(Math.max(0, wkTotal + leaveH - 38), wkTotal);
+    const weekly = { ordinary: wkTotal - wOt, ot1: Math.min(wOt, 2), ot2: Math.max(wOt - 2, 0) };
+    const daily = { ordinary: 0, ot1: 0, ot2: 0 };
+    wk.forEach((h) => { const o = Math.max(0, h - 7.6); daily.ordinary += h - o; daily.ot1 += Math.min(o, 2); daily.ot2 += Math.max(o - 2, 0); });
+    const val = (b) => b.ordinary * p.rate + b.ot1 * p.rate * 1.5 + b.ot2 * p.rate * 2;
+    const pick = val(daily) > val(weekly) + 0.004 ? daily : weekly;
+    const sat1 = Math.min(sat, 2), sat2 = Math.max(sat - 2, 0);
+    return { ord: r2(pick.ordinary), ot1: r2(pick.ot1 + sat1), ot2: r2(pick.ot2 + sat2 + sun), wages: r2(val(pick) + sat1 * p.rate * 1.5 + sat2 * p.rate * 2 + sun * p.rate * 2), method: pick === daily ? "daily" : "weekly" };
+  }
   function weekLocal(p) {
     const hours = p.hours.map((_, i) => dayHours(p, i));
-    const worked = hours.reduce((a, b) => a + b, 0);
-    const ord = Math.min(worked, 38), ot1 = Math.min(Math.max(worked - 38, 0), 2), ot2 = Math.max(worked - 40, 0);
-    const wages = ord * p.rate + ot1 * p.rate * 1.5 + ot2 * p.rate * 2;
-    const bonuses = p.bonuses.reduce((a, b) => a + b.amt, 0);
-    const reviews = p.reviews * 30;
-    const moneyBack = p.moneyBack.reduce((a, b) => a + b.amt, 0);
-    const total = wages + bonuses + reviews;
-    const tax = Math.round(Math.max(0, total * 0.21 - 60));
-    const sup = (wages + bonuses + reviews) * 0.12;
+    const worked = r2(hours.reduce((a, b) => a + b, 0));
+    const wg = wagesLocal(p, hours);
+    const allowances = p.allowances || [], allowanceTotal = r2(allowances.reduce((a, l) => a + l.amount, 0));
+    const leaveLines = (p.leave || []).map((l) => ({ ...l, day: DAYS_ISO[l.day] })), leave = r2(leaveLines.reduce((a, l) => a + l.amount, 0));
+    const bonuses = r2(p.bonuses.reduce((a, b) => a + b.amt, 0));
+    const reviews = r2(p.reviews * 26.79);
+    const moneyBack = r2(p.moneyBack.reduce((a, b) => a + b.amt, 0));
+    const total = r2(wg.wages + allowanceTotal + leave + bonuses + reviews);
+    const tax = taxEstimate(total);
+    const sup = r2(r2((wg.wages + allowanceTotal + leave) * 0.12) + p.bonuses.reduce((a, b) => a + r2(b.amt * 0.12), 0) + p.reviews * 3.21);
     const done = hours.filter((h, i) => h > 0 && dayState(p, i) !== "waiting").length;
-    const finished = hours.map((h, i) => (h > 0 ? i : -1)).filter((i) => i >= 0).length;
-    return { hours, worked, ord, ot1, ot2, wages, bonuses, reviews, moneyBack, total, tax, sup, done, finished, net: total - tax };
+    const finished = hours.filter((h) => h > 0).length;
+    const certMissing = (p.sick || []).filter((d) => !S.certs[p.id + ":" + d]).map((d) => ({ day: d }));
+    return { hours, worked, ord: wg.ord, ot1: wg.ot1, ot2: wg.ot2, officeSat: 0, method: wg.method, wages: wg.wages, leave, leaveLines, allowances, allowanceTotal, meals: [], mealTotal: 0, extraPay: 0, extraLines: [], adjustments: 0,
+      bonuses, reviews, moneyBack, total, tax, sup, done, finished, net: r2(total - tax), certMissing, stillClockedIn: Boolean(p.stillClockedIn), stillClockedInText: p.stillClockedIn ? "You're still clocked in. Please clock out in ServiceTitan." : null, group: p.group, questions: S.questions.filter((q) => q.who === p.id) };
+  }
+  /** The money that makes up the week, line by line (My Pay, the sign sheet, payslips). */
+  function payLines(w) {
+    const L = [{ k: "Wages", sub: `${h1(w.ord)} ordinary${w.ot1 + w.ot2 ? ` · ${h1(w.ot1 + w.ot2)} overtime` : ""}`, v: w.wages, ref: "wages" }];
+    w.allowances.forEach((a) => L.push({ k: a.name, v: a.amount, ref: "allowance:" + a.name }));
+    w.meals.forEach((m) => L.push({ k: `Overtime meal · ${fmtDay(m.day)}${m.second ? " (second)" : ""}`, v: m.amount, ref: "meal:" + m.day }));
+    w.leaveLines.forEach((l) => L.push({ k: l.note === "No leave balance left" ? `Unpaid leave — no balance left · ${fmtDay(l.day)} · ${h1(l.hours)}` : `${l.label}${l.day ? " · " + fmtDay(l.day) : ""}`, v: l.amount, ref: "leave:" + l.day + ":" + l.kind, warn: l.note === "No leave balance left" }));
+    if (w.extraPay) L.push({ k: "Extra Pay" + (w.extraLines[0]?.note ? " · " + w.extraLines[0].note : ""), v: w.extraPay, ref: "extra" });
+    L.push({ k: "Job bonuses", v: w.bonuses, ref: "bonuses" }, { k: "Google reviews", v: w.reviews, ref: "reviews" });
+    if (w.adjustments) L.push({ k: "Adjustments", v: w.adjustments, ref: "adjust" });
+    return L.filter((l) => l.v || ["wages", "bonuses"].includes(l.ref) || l.warn);
   }
   const LIVE_STATE = { waiting: "waiting", accepted: "accepted", "with office": "fix sent", approved: "approved", declined: "declined" };
   function dayState(p, i) {
@@ -414,8 +506,13 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     return S.days[p.id + ":" + i] === "ok" ? "accepted" : "waiting";
   }
   const me = () => PEOPLE.find((p) => p.id === S.me) || PEOPLE[0];
-  const signOf = (p) => { if (API.live && API.weeks[p.id]) { const w = API.weeks[p.id]; return w.signState === "accepted" ? { state: "signed", at: (w.signOff?.at || "").replace("T", " ") } : w.signState === "challenged" ? { state: "flagged" } : { state: w.signState === "not-yet" ? "not-yet" : w.signState === "not-answered" ? "closed" : "open" }; } return S.sign[p.id] || { state: "open" }; };
-  const allSigned = () => PEOPLE.every((p) => signOf(p).state === "signed");
+  const signOf = (p) => { if (API.live && API.weeks[p.id]) { const w = API.weeks[p.id]; return w.signState === "accepted" ? { state: "signed", at: (w.signOff?.at || "").replace("T", " ") } : w.signState === "challenged" ? { state: "flagged" } : { state: w.signState === "not-yet" ? "not-yet" : w.signState === "not-answered" ? "closed" : w.signState === "not-needed" ? "not-needed" : "open" }; } return S.sign[p.id] || { state: "open" }; };
+  const isDone = (sg) => sg.state === "signed" || sg.state === "not-needed";
+  const allSigned = (list = PEOPLE) => list.every((p) => isDone(signOf(p)));
+  /** Signed column: signed ✓ / challenged / not yet / not needed */
+  const signPill = (sg) => (sg.state === "signed" ? `<span class="pill good">Signed ✓</span>` : sg.state === "flagged" ? '<span class="pill orange">Challenged</span>' : sg.state === "not-needed" ? '<span class="pill">Not needed</span>' : sg.state === "closed" ? '<span class="pill bad">Not yet · closed</span>' : '<span class="pill">Not yet</span>');
+  const groupOf = (p) => (API.live && API.weeks[p.id] ? API.weeks[p.id].group : p.group) || "tech";
+  const GROUPS = [["all", "All"], ["office", "Office"], ["tech", "Technicians"]];
 
   // ---------- small helpers ----------
   const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -440,9 +537,9 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   };
   const PAGES = {
     staff: [["home", "Home", I.home], ["hours", "Hours", I.clock], ["bonuses", "Bonuses", I.bolt], ["score", "Scorecard", I.grid, "Score"], ["payslips", "Payslips", I.page, "Slips"], ["receipts", "Receipts", I.card], ["timeoff", "Time Off", I.cal, "Leave"]],
-    office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["signed", "Who's Signed", I.people, "Signed"], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out], ["tax", "Tax Holding", I.page, "Tax"], ["team", "Team Board", I.people, "Team"]],
+    office: [["dash", "Dashboard", I.grid, "Home"], ["payrun", "Pay Run", I.list], ["fixes", "Fixes & Flags", I.alert, "Fixes"], ["xero", "Xero", I.out], ["tax", "Tax Holding", I.page, "Tax"], ["team", "Team Board", I.people, "Team"], ["settings", "Settings", I.cog]],
   };
-  const counts = () => (API.live ? { fixes: API.fixes.filter((f) => f.state === "with office").length + API.challenges.filter((c) => c.state === "open").length + API.receipts.filter((r) => r.state === "with office").length + API.leave.filter((l) => l.state === "with office").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length } : { fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => signOf(p).state !== "signed").length });
+  const counts = () => (API.live ? { fixes: API.fixes.filter((f) => f.state === "with office").length + API.challenges.filter((c) => c.state === "open").length + API.receipts.filter((r) => r.state === "with office").length + API.leave.filter((l) => l.state === "with office").length, signed: PEOPLE.filter((p) => !isDone(signOf(p))).length } : { fixes: S.fixes.filter((f) => f.state === "with office").length + S.flags.filter((f) => f.state === "open").length, signed: PEOPLE.filter((p) => !isDone(signOf(p))).length });
 
   let toastT = null;
   function toast(text) { document.querySelectorAll(".toast").forEach((t) => t.remove()); const t = el(`<div class="toast" role="status">${esc(text)}</div>`); document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
@@ -460,42 +557,83 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- staff: Home ----------
+  const t12 = (iso) => (iso ? new Date(iso.slice(0, 16) + ":00Z").toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }) : "—");
+  /** The leave on a day (Tilly's annual leave on Thursday), or null. */
+  function leaveOn(p, i) {
+    if (API.live && API.weeks[p.id]) { const l = (API.weeks[p.id].leave.lines || []).find((x) => x.day === DAYS_ISO[i] && x.kind !== "leave-loading"); return l ? l.label : null; }
+    const l = (p.leave || []).find((x) => x.day === i && x.kind === "leave"); return l ? l.label : null;
+  }
+  /** Start → finish for a day, as the clock shows it. */
+  function clockText(p, i) {
+    const hrs = dayHours(p, i);
+    if (API.live && API.weeks[p.id]) { const d = API.weeks[p.id].wages.days[i]; return d.from ? `${t12(d.from)} → ${t12(d.to)}${d.fixed ? " · fixed" : ""}` : leaveOn(p, i) || "—"; }
+    return p.hours[i] ? (hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)) : leaveOn(p, i) || "—";
+  }
+  /** Things that stop Sign: still clocked in, a sick day with no certificate. */
+  function blockers(p, w) {
+    const out = [];
+    if (w.stillClockedIn) out.push(`<div class="msg bad" role="alert"><b>Still clocked in.</b> ${esc(w.stillClockedInText || "You're still clocked in. Please clock out in ServiceTitan.")} Sign opens again once you've clocked out.</div>`);
+    if (w.certMissing.length) out.push(`<div class="msg bad" role="alert" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Upload your sick certificate</b> for ${w.certMissing.map((c) => fmtDay(c.day)).join(", ")}. You can sign once it's in (or the owner accepts the day without one).</span><span style="display:flex;gap:6px;flex-wrap:wrap">${w.certMissing.map((c) => `<button type="button" class="btn small bad" data-cert="${c.day}">${I.page} Upload certificate${w.certMissing.length > 1 ? " · " + fmtDay(c.day) : ""}</button>`).join("")}</span></div>`);
+    return out.join("");
+  }
+  const canSign = (w) => !w.stillClockedIn && !w.certMissing.length && w.done >= w.finished;
+  const wireCerts = (node, p) => node.querySelectorAll("[data-cert]").forEach((b) => (b.onclick = () => uploadCert(p, b.dataset.cert)));
+  function uploadCert(p, day) {
+    const body = el(`<div class="form"><p class="mute">Add a photo of your sick certificate for ${fmtDay(day)}. In the prototype the photo stays on your phone — tapping Upload marks it as filed.</p><label>Photo of the certificate<input type="file" id="f" accept="image/*,application/pdf"></label><button type="button" class="btn primary" id="go">${I.page} Upload certificate</button></div>`);
+    const close = sheet("Upload Your Sick Certificate", body);
+    body.querySelector("#go").onclick = () => { const f = body.querySelector("#f").files[0]; if (API.live) return act(`/api/certificates/${p.id}`, { day, file: f ? f.name : null }, "Certificate uploaded — you can sign now").then((ok) => ok && close()); S.certs[p.id + ":" + day] = true; save(); close(); toast("Certificate uploaded — you can sign now"); render(); };
+  }
+  /** True hourly rate = (wages + allowances + bonuses + Extra Pay) ÷ hours worked — this week, and all time once a pay run is approved. */
+  function trueHourlyTile(p, w) {
+    const th = API.live ? API.trueHourly : (() => { const m = r2(w.wages + w.allowanceTotal + w.bonuses + w.reviews + w.extraPay); return { week: { money: m, hours: w.worked, rate: w.worked ? r2(m / w.worked) : null, xeroRate: p.rate || null }, allTime: null }; })();
+    if (!th) return "";
+    const wk = th.week, up = wk.rate && wk.xeroRate ? Math.round((wk.rate / wk.xeroRate - 1) * 100) : null;
+    return `<div class="tile"><span class="k">True hourly rate · this week</span><b class="stat num">${wk.rate == null ? "—" : money(wk.rate)}</b><span class="mute xs">${wk.rate == null ? "No hours yet this week" : `vs your Xero rate ${wk.xeroRate ? money(wk.xeroRate) : "—"}${up > 0 ? ` · <b style="color:var(--good)">+${up}%</b>` : ""}`}</span><span class="mute xs">Wages, allowances, bonuses and Extra Pay ÷ hours worked</span></div>
+      <div class="tile"><span class="k">True hourly rate · all time</span><b class="stat num">${th.allTime ? money(th.allTime.rate) : "—"}</b><span class="mute xs">${th.allTime ? `${money(th.allTime.money)} ÷ ${h1(th.allTime.hours)} over ${th.allTime.runs} pay run${th.allTime.runs === 1 ? "" : "s"}` : "Shows after the first approved pay run"}</span></div>`;
+  }
   function pageHome() {
     const p = me(), w = week(p), sg = signOf(p);
-    const status = sg.state === "signed" ? '<span class="pill good">Signed off</span>' : sg.state === "flagged" ? '<span class="pill orange">Flag sent to office</span>' : '<span class="pill">Not approved yet</span>';
+    const status = sg.state === "signed" ? '<span class="pill good">Signed off</span>' : sg.state === "flagged" ? '<span class="pill orange">Flag sent to office</span>' : sg.state === "not-needed" ? '<span class="pill">No sign-off needed</span>' : '<span class="pill">Not approved yet</span>';
     const hist = [...PAST.slice().reverse().map((r) => ({ w: r.payDay.replace("Thu ", ""), t: r.total })), { w: "3 Dec", t: w.total, now: true }];
     const W = 600, H = 220, L = 44, R = 12, T = 16, B = 30, min = Math.floor(Math.min(...hist.map((a) => a.t)) / 500) * 500 - 500, max = Math.ceil(Math.max(...hist.map((a) => a.t)) / 500) * 500 + 500;
     const x = (i) => L + (i * (W - L - R)) / (hist.length - 1), y = (v) => T + ((max - v) * (H - T - B)) / (max - min);
     const ticks = []; for (let v = min; v <= max; v += 500) ticks.push(v);
     const pts = hist.map((a, i) => [x(i), y(a.t)]);
     const path = pts.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
-    const parts = [["Wages", w.wages, "seg2", "var(--chart-2)"], ["Bonuses + reviews", w.bonuses + w.reviews, "seg1", "var(--chart-1)"], ["Money back", w.moneyBack, "seg3", "var(--chart-3)"]];
+    const parts = [["Wages & leave", w.wages + w.leave, "seg2", "var(--chart-2)"], ["Allowances & extras", w.allowanceTotal + w.mealTotal + w.extraPay + w.adjustments, "seg3", "var(--chart-3)"], ["Bonuses + reviews", w.bonuses + w.reviews, "seg1", "var(--chart-1)"], ["Money back", w.moneyBack, "seg4", "var(--mute)"]].filter((q) => q[1] > 0.004);
     const sumParts = parts.reduce((a, q) => a + q[1], 0); let off = 0;
     const segs = parts.map(([k, c, cls]) => { const len = (c / sumParts) * 100; const o = off; off += len; return `<circle class="${cls}" cx="60" cy="60" r="44" pathLength="100" stroke-dasharray="${Math.max(0, len - 1.5)} 100" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"></circle>`; }).join("");
     const first = p.name.split(" ")[0];
+    const banner = sg.state === "signed" ? "Signed off — paid " + WEEK.payDay + "." : sg.state === "not-needed" ? "No sign-off needed this week — paid " + WEEK.payDay + "." : sg.state === "not-yet" ? `Sign-off opens ${WEEK.opens}.` : sg.state === "closed" ? "Sign-off closed — bonuses roll to next week." : w.stillClockedIn ? "You're still clocked in — clock out in ServiceTitan, then sign off by " + WEEK.closes + "." : w.certMissing.length ? "Upload your sick certificate, then sign off by " + WEEK.closes + "." : w.done < w.finished ? (w.finished - w.done) + " days still to accept under Hours, then sign off by " + WEEK.closes + "." : "All days done — sign off by " + WEEK.closes + ".";
+    const extraTiles = `${w.allowanceTotal + w.mealTotal ? `<div class="tile"><span class="k">Allowances${w.mealTotal ? " & meals" : ""}</span><b class="stat num">${money(w.allowanceTotal + w.mealTotal)}</b><span class="mute xs">${w.allowances.map((a) => esc(a.name.replace(" allowance", ""))).join(", ")}${w.meals.length ? ` · ${w.meals.length} overtime meal${w.meals.length === 1 ? "" : "s"}` : ""}</span></div>` : ""}${w.leaveLines.length ? `<div class="tile"><span class="k">Leave</span><b class="stat num">${money(w.leave)}</b><span class="mute xs">${w.leaveLines.filter((l) => l.kind !== "leave-loading").map((l) => esc(l.note === "No leave balance left" ? "Unpaid leave — no balance left" : l.label)).join(" · ")}</span></div>` : ""}${w.extraPay ? `<div class="tile"><span class="k">Extra Pay</span><b class="stat num">${money(w.extraPay)}</b><span class="mute xs">${esc(w.extraLines[0]?.note || "one-off, super inside")}</span></div>` : ""}`;
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
-      <div class="banner"><div><b>Welcome back, ${first}! Here's your week.</b><div class="mute">${sg.state === "signed" ? "Signed off — paid " + WEEK.payDay + "." : sg.state === "not-yet" ? "Sign-off opens Wednesday 5 pm." : sg.state === "closed" ? "Sign-off closed — bonuses roll to next week." : w.done < w.finished ? (w.finished - w.done) + " days still to accept under Hours, then sign off by " + WEEK.closes + "." : "All days done — sign off by " + WEEK.closes + "."}</div></div><div class="btns"><button type="button" class="btn small" data-act="flag">${I.alert} Flag</button><button type="button" class="btn small" style="background:var(--orange);color:#fff" data-act="looks">${I.check} Looks Right</button></div></div>
+      <div class="banner"><div><b>Welcome back, ${first}! Here's your week.</b><div class="mute">${banner}</div></div><div class="btns"><button type="button" class="btn small" data-act="flag">${I.alert} Flag</button><button type="button" class="btn small" style="background:var(--orange);color:#fff" data-act="looks">${I.check} Looks Right</button></div></div>
+      ${blockers(p, w)}
       <div class="kpi"><div class="tile"><span class="k">This week's pay</span><b class="stat num">${money(w.total)}</b><span class="delta">before tax · paid ${WEEK.payDay}</span></div><div class="tile"><span class="k">Hours</span><b class="stat num">${h1(w.worked)}</b><span class="delta">${w.ot1 + w.ot2 ? h1(w.ot1 + w.ot2) + " overtime" : "no overtime"} · ${w.done} of ${w.finished} days done</span></div><div class="tile"><span class="k">Bonuses</span><b class="stat num">${money(w.bonuses + w.reviews)}</b><span class="delta">${p.bonuses.length} job line${p.bonuses.length === 1 ? "" : "s"} · ${p.reviews} review${p.reviews === 1 ? "" : "s"}</span></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(w.moneyBack)}</b><span class="delta">${p.moneyBack.length ? p.moneyBack.length + " receipt" + (p.moneyBack.length === 1 ? "" : "s") + " approved" : "no receipts this week"}</span></div></div>
+      <div class="tiles">${trueHourlyTile(p, w)}${extraTiles}</div>
       <div class="filters"><span>${status}</span><span class="mute">Pay day ${WEEK.payDay} · Week ${WEEK.start} – ${WEEK.end}</span><span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="payslips">All payslips →</button></div>
       <div class="two-col">
         <section class="card"><h2>Pay History · before tax</h2>
           <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your weekly pay, last 5 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(1)}k</text>`).join("")}${hist.map((a, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`).join("")}</g>
             <path class="area" d="${path} L${pts[pts.length - 1][0]} ${y(min)} L${pts[0][0]} ${y(min)} Z"/><path class="line" pathLength="1" d="${path}"/><line class="cross" id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
             ${pts.map((q, i) => `<circle class="pt ${hist[i].now ? "on" : ""}" cx="${q[0]}" cy="${q[1]}" r="4"/>`).join("")}${pts.map((q, i) => `<rect class="hit" data-i="${i}" x="${q[0] - (W - L - R) / (hist.length - 1) / 2}" y="0" width="${(W - L - R) / (hist.length - 1)}" height="${H}"/>`).join("")}</svg><div class="tip" id="tip" hidden></div></div></section>
-        <section class="card"><h2>Where My Pay Comes From</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Your pay by type">${segs}<text class="mid" x="60" y="66" text-anchor="middle" style="font-size:15px">${money(sumParts).replace(/\.\d+$/, "")}</text></svg><div class="legend">${parts.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${money(c)}</b></span>`).join("")}</div></div></section>
+        <section class="card"><h2>Where My Pay Comes From</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Your pay by type">${segs}<text class="mid" x="60" y="66" text-anchor="middle" style="font-size:15px">${money(sumParts).replace(/\.\d+$/, "")}</text></svg><div class="legend">${parts.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${money(c)}</b></span>`).join("")}</div></div>
+          <details class="work" style="margin-top:12px"><summary>See every line</summary><div class="lines">${payLines(w).map((l) => `<div class="l"${l.warn ? ' style="color:var(--bad)"' : ""}><span>${esc(l.k)}</span><b class="num">${money(l.v)}</b></div>`).join("")}<div class="l"><b>Total before tax</b><b class="num">${money(w.total)}</b></div></div></details></section>
       </div>
       <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>My Days This Week</h2><button type="button" class="btn small" data-go="hours">See all</button></div>
-        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Day</th><th>Clocked</th><th class="r">Hours</th><th>Status</th><th>Action</th></tr></thead><tbody>${DAYS.map((d, i) => { const st = dayState(p, i), hrs = dayHours(p, i); const pill = st === "accepted" ? '<span class="pill good">Accepted</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? '<span class="pill">Day off</span>' : '<span class="pill">To check</span>'; return `<tr><td><b>${d}</b></td><td>${p.hours[i] ? (hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)) : "—"}</td><td class="r num">${p.hours[i] ? h1(hrs) : "—"}</td><td>${pill}</td><td>${st === "waiting" ? `<button type="button" class="act" data-ok="${i}">Accept</button> <button type="button" class="act" style="background:var(--soft);color:var(--ink)" data-fix="${i}">Fix It</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></section>
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Day</th><th>Clocked</th><th class="r">Hours</th><th>Status</th><th>Action</th></tr></thead><tbody>${DAYS.map((d, i) => { const st = dayState(p, i), hrs = dayHours(p, i); const pill = st === "accepted" ? '<span class="pill good">Accepted</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? (leaveOn(p, i) ? '<span class="pill">On leave</span>' : '<span class="pill">Day off</span>') : '<span class="pill">To check</span>'; return `<tr><td><b>${d}</b></td><td>${clockText(p, i)}</td><td class="r num">${hrs ? h1(hrs) : "—"}</td><td>${pill}</td><td>${st === "waiting" ? `<button type="button" class="act" data-ok="${i}">Accept</button> <button type="button" class="act" style="background:var(--soft);color:var(--ink)" data-fix="${i}">Fix It</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></section>
     </div>`);
     v.querySelector('[data-act="looks"]').onclick = () => openSign(p, w);
     v.querySelector('[data-act="flag"]').onclick = () => openFlag(p, w);
+    wireCerts(v, p);
     v.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[b.dataset.ok] }, "Day accepted"); S.days[p.id + ":" + b.dataset.ok] = "ok"; save(); render(); }));
     v.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => openFix(p, Number(b.dataset.fix))));
     const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
     v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = hist[i]; const show = () => { const box = svg.getBoundingClientRect(); tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = (pts[i][0] / W) * box.width + "px"; tip.style.top = (pts[i][1] / H) * box.height + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
     svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
-    return [v, el('<p class="note">Prototype pay rules: first 38 h ordinary, next 2 h at 1.5×, then 2×. Tax is a rough estimate. The real award rules and Xero tax come later.</p>')];
+    return [v, el(`<p class="note">${RULES_NOTE}</p>`)];
   }
+  const RULES_NOTE = "Pay rules: a weekday past 7.6 h, or a week past 38 h (whichever pays more), is overtime — first 2 h at 1.5×, then 2×. Saturday: first 2 h at 1.5×, then 2×; Sunday 2×. Allowances and leave get 12% super on top; bonuses already include theirs. Tax is a rough estimate — Xero has the real figure.";
   function pageHomeCards() {
     const p = me(), w = week(p), sg = signOf(p);
     const pct = w.finished ? Math.round((w.done / w.finished) * 100) : 0;
@@ -516,31 +654,30 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     </div>`);
     v.querySelector('[data-act="looks"]').onclick = () => openSign(p, w);
     v.querySelector('[data-act="flag"]').onclick = () => openFlag(p, w);
-    return [v, el('<p class="note">Prototype pay rules: first 38 h ordinary, next 2 h at 1.5×, then 2×. Tax is a rough estimate. The real award rules and Xero tax come later.</p>')];
-  }
-  function signLines(p, w) {
-    const L = [["Wages", w.wages, "wages"], ["Job bonuses", w.bonuses, "bonuses"], ["Google reviews", w.reviews, "reviews"]];
-    return L.map(([k, v, ref]) => ({ k, v, ref }));
+    return [v, el(`<p class="note">${RULES_NOTE}</p>`)];
   }
   function openSign(p, w) {
-    const sg = signOf(p);
-    const body = el(`<div>
-      <div class="lines">${signLines(p, w).map((l) => `<div class="l"><span>${l.k}</span><b class="num">${money(l.v)}</b></div>`).join("")}
+    const sg = signOf(p), ok = canSign(w);
+    const body = el(`<div style="display:flex;flex-direction:column;gap:12px">
+      ${blockers(p, w)}
+      <div class="lines">${payLines(w).map((l) => `<div class="l"${l.warn ? ' style="color:var(--bad)"' : ""}><span>${esc(l.k)}${l.sub ? `<br><span class="mute xs">${esc(l.sub)}</span>` : ""}</span><b class="num">${money(l.v)}</b></div>`).join("")}
         <div class="l"><b>Total before tax</b><b class="num">${money(w.total)}</b></div><div class="l mute"><span>+ super</span><span class="num">${money(w.sup)}</span></div>
         <div class="l"><span>Money back (on top)</span><b class="num">${money(w.moneyBack)}</b></div></div>
       ${w.done < w.finished ? `<p class="msg">Your hours — ${w.finished - w.done} of ${w.finished} days still to accept or fix. Do that under Hours first.</p>` : ""}
-      ${sg.state === "signed" ? `<p class="msg good">Signed ${sg.at}. Thanks!</p>` : `<label class="form" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="happy" style="width:auto;margin-top:4px"><span>Everything here looks right and I'm happy to be paid this amount.</span></label>
-      <button type="button" class="btn primary" id="signbtn" ${w.done < w.finished ? "disabled" : ""}>${I.check} Sign &amp; send to the office</button>`}
+      ${sg.state === "signed" ? `<p class="msg good">Signed ${sg.at}. Thanks!</p>` : sg.state === "not-needed" ? '<p class="msg good">No sign-off needed this week.</p>' : `<label class="form" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="happy" style="width:auto;margin-top:4px"><span>Everything here looks right and I'm happy to be paid this amount.</span></label>
+      <button type="button" class="btn primary" id="signbtn" ${ok ? "" : "disabled"}>${I.check} Sign &amp; send to the office</button>`}
+      <p class="mute xs" style="margin:0">Sign-off opens ${WEEK.opens}, and closes ${WEEK.closes}.</p>
     </div>`);
     const close = sheet("Sign Off Your Week", body);
+    wireCerts(body, p);
     const btn = body.querySelector("#signbtn");
-    if (btn) btn.onclick = async () => { if (!body.querySelector("#happy").checked) return toast("Tick the box once everything looks right."); if (API.live) { if (await act(`/api/sign-off/${p.id}`, { accept: true }, "Signed and sent to the office ✓")) close(); return; } S.sign[p.id] = { state: "signed", at: "Wed 2 Dec 5:14 pm" }; save(); close(); toast("Signed and sent to the office ✓"); render(); };
+    if (btn) btn.onclick = async () => { if (!canSign(w)) return toast(w.stillClockedIn ? "Clock out in ServiceTitan first." : w.certMissing.length ? "Upload your sick certificate first." : "Accept or fix every day first."); if (!body.querySelector("#happy").checked) return toast("Tick the box once everything looks right."); if (API.live) { if (await act(`/api/sign-off/${p.id}`, { accept: true }, "Signed and sent to the office ✓")) close(); return; } S.sign[p.id] = { state: "signed", at: "Wed 2 Dec 5:14 pm" }; save(); close(); toast("Signed and sent to the office ✓"); render(); };
   }
   function openFlag(p, w) {
     let pick = null;
     const lines = API.live
       ? w.lines.map((l) => ({ k: `${l.kind === "reimbursement" ? "Money back" : l.kind[0].toUpperCase() + l.kind.slice(1)}${l.jobNumber ? " " + l.jobNumber : ""}${l.note && l.kind === "reimbursement" ? " · " + l.note : ""}`, v: l.pay, ref: l.ref })).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + DAYS_ISO[i] })).filter((_, i) => p.hours[i] > 0))
-      : signLines(p, w).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + i })).filter((_, i) => p.hours[i] > 0));
+      : payLines(w).map((l) => ({ k: l.k, v: l.v, ref: l.ref })).concat(DAYS.map((d, i) => ({ k: d + " · " + h1(dayHours(p, i)), v: null, ref: "day:" + i })).filter((_, i) => p.hours[i] > 0));
     const body = el(`<div><p class="mute">Tap the line that looks wrong, say why, and the office will reply. The rest of your week still pays on ${WEEK.payDay}.</p>
       <div class="lines">${lines.map((l) => `<div class="l pick" data-ref="${l.ref}" tabindex="0"><span>${l.k}</span>${l.v === null ? "" : `<b class="num">${money(l.v)}</b>`}</div>`).join("")}</div>
       <div class="form"><label>What's wrong?<textarea id="why" rows="3" placeholder="e.g. I worked until 5:30 pm on Tuesday"></textarea></label>
@@ -565,8 +702,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     DAYS.forEach((d, i) => {
       const st = dayState(p, i), hrs = dayHours(p, i);
       const fix = S.fixes.find((x) => x.who === p.id && x.day === i);
-      const pill = st === "accepted" ? '<span class="pill good">Accepted ✓</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed ✓</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? '<span class="pill">No hours</span>' : "";
-      const row = el(`<div class="day"><div><div class="d">${d}</div><div class="t">${p.hours[i] ? `${hrs === p.hours[i] ? "7:00 am → " + endOf(hrs) : "changed to " + h1(hrs)} · ${h1(hrs)}` : "Day off"}${fix && fix.state === "declined" ? ` · <span class="mute">${esc(fix.reply)}</span>` : ""}</div></div><div class="acts">${pill}${st === "waiting" ? `<button type="button" class="btn small good" data-ok>Accept</button><button type="button" class="btn small" data-fix>Fix It</button>` : ""}</div></div>`);
+      const pill = st === "accepted" ? '<span class="pill good">Accepted ✓</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed ✓</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : st === "none" ? (leaveOn(p, i) ? '<span class="pill">On leave</span>' : '<span class="pill">No hours</span>') : "";
+      const row = el(`<div class="day"><div><div class="d">${d}</div><div class="t">${hrs ? `${clockText(p, i)} · ${h1(hrs)}` : leaveOn(p, i) || "Day off"}${fix && fix.state === "declined" ? ` · <span class="mute">${esc(fix.reply)}</span>` : ""}</div></div><div class="acts">${pill}${st === "waiting" ? `<button type="button" class="btn small good" data-ok>Accept</button><button type="button" class="btn small" data-fix>Fix It</button>` : ""}</div></div>`);
       const ok = row.querySelector("[data-ok]"); if (ok) ok.onclick = () => { if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[i] }, "Day accepted"); S.days[p.id + ":" + i] = "ok"; save(); render(); };
       const fx = row.querySelector("[data-fix]"); if (fx) fx.onclick = () => openFix(p, i);
       const lw = API.live ? API.weeks[p.id] : null;
@@ -579,45 +716,86 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     return [v];
   }
   const endOf = (h) => { const m = Math.round(7 * 60 + h * 60 + 30); const hh = Math.floor(m / 60), mm = m % 60; return `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, "0")} ${hh >= 12 ? "pm" : "am"}`; };
-  function openFix(p, i) {
-    const body = el(`<div class="form"><div class="two"><label>Clock in<input id="in" type="time" value="07:00"></label><label>Clock out<input id="out" type="time" value="16:30"></label></div>
-      <label>Lunch (minutes)<input id="lunch" type="number" value="30" min="0" max="120"></label><label>Why?<textarea id="why" rows="2" placeholder="e.g. forgot to clock off"></textarea></label>
-      <button type="button" class="btn primary" id="send">Send fix to the office</button></div>`);
-    const close = sheet("Fix " + DAYS[i], body);
+  function openFix(p, i, byOffice = false) {
+    const d = API.live && API.weeks[p.id] ? API.weeks[p.id].wages.days[i] : null, h = dayHours(p, i);
+    const end = (() => { const m = Math.round(7 * 60 + h * 60 + 30); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; })();
+    const from = d && d.from ? d.from.slice(11, 16) : "07:00", to = d && d.to ? d.to.slice(11, 16) : h ? end : "16:30", lunch = d && d.from ? d.lunch : 30;
+    const body = el(`<div class="form"><div class="two"><label>Clock in<input id="in" type="time" value="${from}"></label><label>Clock out<input id="out" type="time" value="${to}"></label></div>
+      <label>Lunch (minutes)<input id="lunch" type="number" value="${lunch}" min="0" max="120"></label><label>Why?<textarea id="why" rows="2" placeholder="${byOffice ? "e.g. checked against the job notes" : "e.g. forgot to clock off"}"></textarea></label>
+      <button type="button" class="btn primary" id="send">${byOffice ? "Save change" : "Send fix to the office"}</button>${byOffice ? `<p class="mute xs" style="margin:0">${esc(p.name.split(" ")[0])} gets a text saying what changed.</p>` : ""}</div>`);
+    const close = sheet(byOffice ? `Edit ${p.name.split(" ")[0]} · ${DAYS[i]}` : "Fix " + DAYS[i], body);
     body.querySelector("#send").onclick = () => {
       const [a, b] = ["in", "out"].map((id) => body.querySelector("#" + id).value.split(":").map(Number));
       const lunch = Number(body.querySelector("#lunch").value || 0), why = body.querySelector("#why").value.trim();
       const hours = Math.round(((b[0] * 60 + b[1] - (a[0] * 60 + a[1]) - lunch) / 60) * 100) / 100;
       if (!(hours > 0)) return toast("Clock out must be after clock in.");
-      if (why.length < 3) return toast("Say why, so the office knows.");
-      if (API.live) { act(`/api/days/${p.id}/fix`, { day: DAYS_ISO[i], from: body.querySelector("#in").value, to: body.querySelector("#out").value, lunchMinutes: lunch, reason: why }, "Fix sent to the office").then((ok) => ok && close()); return; }
+      if (why.length < 3) return toast(byOffice ? "Say why, so they know." : "Say why, so the office knows.");
+      if (API.live) { act(`/api/days/${p.id}/fix`, { day: DAYS_ISO[i], from: body.querySelector("#in").value, to: body.querySelector("#out").value, lunchMinutes: lunch, reason: why }, byOffice ? "Changed — paid as edited" : "Fix sent to the office").then((ok) => ok && close()); return; }
       S.fixes = S.fixes.filter((x) => !(x.who === p.id && x.day === i));
-      S.fixes.push({ who: p.id, day: i, was: p.hours[i], hours, why, state: "with office" }); save(); close(); toast("Fix sent to the office"); render();
+      S.fixes.push({ who: p.id, day: i, was: p.hours[i], hours, why, state: byOffice ? "approved" : "with office", reply: byOffice ? "Changed by the office" : undefined }); save(); close(); toast(byOffice ? "Changed — paid as edited" : "Fix sent to the office"); render();
     };
   }
 
   // ---------- staff: Bonuses — one card per job (sale + install together), stage tracker, "was / now", Held with dates, Missed folder ----------
   const fmtDay = (iso) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "");
   const KIND = { sales: "Sale 5%", install: "Install 5%" };
-  function jobCard(c) {
-    const total = c.lines.reduce((a, l) => a + l.pot, 0), toYou = c.lines.reduce((a, l) => a + l.pay, 0);
+  const COST_LABEL = { cost: "Job cost", materials: "Materials", labour: "Labour", drive: "Drive time", hire: "Hire", sundries: "Sundries", receipts: "Receipts", recall: "Recall fix" };
+  const pc = (n) => (n == null ? "—" : `${n}%`);
+  /** "How this was worked out": price → true cost → profit before → target (and drops) → floor → working → profit after → each jar. */
+  function workedOut(c) {
+    const k = c.working; if (!k) return "";
+    const row = (a, b, cls = "") => `<div class="l ${cls}"><span>${a}</span><b class="num">${b}</b></div>`;
+    const jar = (name, j) => (j ? row(name, j.now < j.full - 0.004 ? `<s class="mute">${money(j.full)}</s> → ${money(j.now)}` : money(j.now)) : "");
+    return `<details class="work"><summary>How this was worked out</summary><div class="lines">
+      ${c.group === "missed" || c.group === "archived" ? row("Not paid", esc(c.reason)) : ""}
+      ${row("Price (before GST)", money(k.subtotal))}
+      ${Object.entries(k.costParts || {}).map(([key, val]) => row("− " + esc(COST_LABEL[key] || key), money(val), "sub")).join("")}
+      ${row("True cost", money(k.trueCost))}
+      ${row("Profit before bonus", pc(k.marginBefore))}
+      ${row(`Bonus (${k.bonusPct}% — sale 5% + install 5%)`, money(k.fullBonus))}
+      ${row(`${esc(c.trade)} target`, pc(k.baseTarget))}
+      ${(k.drops || []).map((d) => row("− " + esc(d.label), `−${d.points} pts`, "sub")).join("")}
+      ${(k.drops || []).length ? row("Target for this job", pc(k.target)) : ""}
+      ${row("Floor (nothing at or under this)", pc(k.floor))}
+      ${row("Profit after bonus", pc(k.marginAfter))}
+      ${jar("Sale jar", k.jars && k.jars.sale)}${jar("Install jar", k.jars && k.jars.install)}
+    </div><p class="formula">${esc(k.formula)}</p></details>`;
+  }
+  /** One card per job. view "missed" = a part bonus shown in Missed with the money it missed. */
+  function jobCard(c, view) {
+    const est = !c.lines.length && (c.estimate || []).length > 0;
+    const shown = c.lines.length ? c.lines : c.estimate || [];
+    const total = shown.reduce((a, l) => a + l.pot, 0), toYou = shown.reduce((a, l) => a + l.pay, 0);
+    const missView = view === "missed" && c.partBonus;
     const stage = c.stage.map((x) => `<span class="st ${x.done ? "done" : x.none && x.current ? "none" : x.blocked ? "blocked" : x.current ? "cur" : ""}">${x.done ? "✓ " : ""}${esc(x.label)}${x.detail && !x.done ? " · " + esc(x.detail.replace(/(\d{4}-\d{2}-\d{2})/, (m) => fmtDay(m))) : ""}</span>`).join("");
-    const lines = c.lines.map((l) => `<div class="jline"><span>${KIND[l.kind] || l.kind}${l.sharePct && l.sharePct < 100 ? ` · your ${Math.round(l.sharePct)}%` : ""}</span><span class="num">${l.fullPot && l.pot < l.fullPot - 0.004 ? `<s>was ${money(l.fullPot)}</s> now ` : ""}<b>${money(l.pot)}</b></span></div>`).join("");
-    const foot = c.group === "missed" || c.group === "archived" ? `<span>${esc(c.reason)}</span>${c.group === "missed" ? `<button type="button" class="btn small" data-archive="${c.jobId}">Archive</button>` : ""}` : c.recallOpen ? `<span>${esc(c.reason)}</span>` : `<span>Profit ${c.margin}% · target ${c.target}%${c.receiptCost ? ` · receipts ${money(c.receiptCost)} counted` : ""}</span><span>${c.group === "paid" ? "Paid " : c.group === "held" ? "Could pay " : "Pays "}${fmtDay(c.payDay)}</span>`;
-    return `<article class="jcard"><div class="top"><b>Job ${esc(c.jobNumber)} · ${esc(c.trade)}</b><span class="amt num">${c.lines.length ? money(total) : "$0.00"}</span></div><div class="stage">${stage}</div>${lines || ""}<div class="mute xs">${c.lines.length ? "To you " + money(toYou) + (total - toYou > 0.004 ? " + " + money(total - toYou) + " to your super (inside the bonus)" : " · no super (contractor)") : ""}</div><div class="jfoot">${foot}</div></article>`;
+    const lines = shown.map((l) => `<div class="jline"><span>${KIND[l.kind] || l.kind}${l.sharePct && l.sharePct < 100 ? ` · your ${Math.round(l.sharePct)}%` : ""}</span><span class="num">${l.fullPot && l.pot < l.fullPot - 0.004 ? `<s>was ${money(l.fullPot)}</s> now ` : ""}<b>${money(l.pot)}</b></span></div>`).join("");
+    const flags = (c.flags || []).length ? `<div class="flags">${c.flags.map((f) => `<span class="pill orange">${esc(f.text)}</span>`).join("")}</div>` : "";
+    const amt = missView ? `<span class="amt num miss">${money(c.missedMoney)} missed</span>` : `<span class="amt num">${shown.length ? (est ? "≈ " : "") + money(total) : "$0.00"}</span>`;
+    const intro = missView ? `<p class="mute" style="margin:0">Part bonus: profit after the bonus was ${c.margin}% — under the ${c.target}% target — so ${Math.round((c.share || 0) * 10000) / 100}% of each jar pays. You get ${money(toYou)} this time; ${money(c.missedMoney)} was missed.</p>`
+      : c.group === "ongoing" ? `<p class="msg" style="margin:0">If all goes well — cost not final. This can still change before it pays.</p>` : "";
+    const foot = missView ? `<span>Pays ${fmtDay(c.payDay)} with the rest of the job</span>`
+      : c.group === "missed" || c.group === "archived" ? `<span>${esc(c.reason)}</span>${c.group === "missed" ? `<button type="button" class="btn small" data-archive="${c.jobId}">Archive</button>` : ""}`
+      : c.recallOpen || c.group === "ongoing" ? `<span>${esc(c.reason)}</span>`
+      : `<span>Profit ${c.margin}% · target ${c.target}%${c.receiptCost ? ` · receipts ${money(c.receiptCost)} counted` : ""}</span><span>${c.group === "paid" ? "Paid " : c.group === "held" ? "Could pay " : "Pays "}${fmtDay(c.payDay)}</span>`;
+    const sub = missView ? "" : shown.length ? `<div class="mute xs">${est ? "Could be " : "To you "}${money(toYou)}${total - toYou > 0.004 ? " + " + money(total - toYou) + " to your super (inside the bonus)" : " · no super (contractor)"}</div>` : "";
+    return `<article class="jcard"><div class="top"><b>Job ${esc(c.jobNumber)} · ${esc(c.trade)}</b>${amt}</div>${intro}${missView ? "" : `<div class="stage">${stage}</div>${lines}`}${sub}${flags}<div class="jfoot">${foot}</div>${workedOut(c)}</article>`;
   }
   function pageBonuses() {
-    const cards = API.live ? API.cards : SAMPLE_CARDS.map((c) => (S.archived?.includes(c.jobId) ? { ...c, group: "archived" } : c));
+    const p = me();
+    const cards = API.live ? API.cards : (SAMPLE_CARDS[p.id] || []).map((c) => (S.archived?.includes(c.jobId) ? { ...c, group: "archived" } : c));
     const grp = (g) => cards.filter((c) => c.group === g);
-    const section = (title, hint, list, empty) => `<section class="card"><div class="secttl"><h2>${title} (${list.length})</h2><span class="mute">${hint}</span></div>${list.length ? `<div class="jcards" style="margin-top:12px">${list.map(jobCard).join("")}</div>` : `<p class="mute">${empty}</p>`}</section>`;
+    const section = (title, hint, list, empty, view) => `<section class="card"><div class="secttl"><h2>${title} (${list.length})</h2><span class="mute">${hint}</span></div>${list.length ? `<div class="jcards" style="margin-top:12px">${list.map((c) => jobCard(c, view)).join("")}</div>` : `<p class="mute">${empty}</p>`}</section>`;
     const archived = grp("archived");
+    const missed = [...grp("missed"), ...cards.filter((c) => c.partBonus && c.missedMoney > 0.004 && c.group !== "missed" && c.group !== "archived")];
+    const missedMoney = missed.reduce((a, c) => a + (c.partBonus ? c.missedMoney : 0), 0);
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
       ${section("This Thursday", "bonuses paying on " + WEEK.payDay, grp("this-week"), "No job bonuses this Thursday.")}
-      ${section("Held", "in their 30-day wait, not paid in full yet, or frozen by a recall", grp("held"), "Nothing held.")}
-      ${section("Missed", "jobs that earned nothing, and why", grp("missed"), "No missed bonuses.")}
+      ${section("Held", "in their 30-day wait, or frozen by a recall", grp("held"), "Nothing held.")}
+      ${section("Ongoing", "if all goes well — cost not final", grp("ongoing"), "No jobs on the go.")}
+      ${section("Missed", missedMoney > 0.004 ? `jobs that earned nothing, and part bonuses · ${money(missedMoney)} missed` : "jobs that earned nothing, and why", missed, "No missed bonuses.", "missed")}
       ${grp("paid").length ? section("Paid", "already paid", grp("paid"), "") : ""}
-      ${archived.length ? `<details class="card"><summary><b>Archived (${archived.length})</b></summary><div class="jcards" style="margin-top:12px">${archived.map(jobCard).join("")}</div></details>` : ""}
-      <p class="note">How a job bonus works: a sale jar (5%) and an install jar (5%) of the price before GST. Profit after the bonus decides how much of each jar pays — full at the target, 10% less for each point under, nothing at the floor. It pays on the first Thursday 30 days after the job is finished and paid in full.</p></div>`);
+      ${archived.length ? `<details class="card"><summary><b>Archived (${archived.length})</b></summary><div class="jcards" style="margin-top:12px">${archived.map((c) => jobCard(c)).join("")}</div></details>` : ""}
+      <p class="note">How a job bonus works: a sale jar (5%) and an install jar (5%) of the price before GST. The target depends on the trade (${Object.entries(TARGETS()).filter(([k]) => k !== "Default").map(([k, t]) => k + " " + t + "%").join(", ")}). If profit after the bonus is under the target, each jar pays (profit before bonus − floor) ÷ (10 + 10) — nothing at the floor, 10 points under the target. It pays on the first Thursday 30 days after the job is finished and paid in full.</p></div>`);
     v.querySelectorAll("[data-archive]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/missed/${me().id}/archive`, { jobId: b.dataset.archive }, "Archived"); S.archived = [...(S.archived || []), b.dataset.archive]; save(); toast("Archived"); render(); }));
     return [v];
   }
@@ -629,47 +807,73 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const pctOf = m.value == null ? 0 : m.key === "recalls" ? (m.value <= m.goal ? 100 : Math.max(0, 100 - m.value * 34)) : Math.min(100, Math.round((m.value / (m.goal || 1)) * 100));
     return `<div class="tile goal ${m.status}"><span class="k">${esc(m.label)}</span><b class="stat num">${fmtVal(m)}</b><div class="gbar"><i style="width:${pctOf}%"></i></div><span class="mute xs">Goal ${m.key === "recalls" ? "0" : fmtGoal(m)}${m.count ? " · " + esc(m.count) : ""} · ${m.status === "met" ? "✓ met" : m.status === "below" ? "below goal" : "no data yet"}</span>${m.note ? `<span class="mute xs">${esc(m.note)}</span>` : ""}</div>`;
   }
+  /** Grow My Pay (same sum as the backend): a year of sale-jar pay (super out) now vs with the sliders, and the extra a week / month / year. */
   function growCalc(card, acc, sale, prof) {
     const b = card.basis, r = card.rules, perYear = 365 / (b.days || 90), qYear = b.quotes * perYear;
     const share = (p) => (p >= r.target ? 1 : p <= r.floor ? 0 : (p - r.floor) / (r.target - r.floor));
     const curAcc = b.quotes ? b.sold / b.quotes : 0, curAvg = b.sold ? b.soldValue / b.sold : 0, curProf = card.measures.find((m) => m.key === "profit")?.value ?? r.target;
     const pay = (a, v, p) => (qYear * a * v * (r.jarPct / 100) * share(p)) / (1 + r.superPct / 100);
-    return { now: pay(curAcc, curAvg, curProf), then: pay(acc / 100, sale, prof), curAcc: curAcc * 100, curAvg, curProf };
+    const now = pay(curAcc, curAvg, curProf), then = pay(acc / 100, sale, prof), extra = then - now;
+    return { now: r2(now), then: r2(then), extra: r2(extra), perWeek: r2(extra / 52), perMonth: r2(extra / 12), perYear: r2(extra), lines: Array.from({ length: 13 }, (_, i) => ({ month: i, now: r2((now * i) / 12), target: r2((then * i) / 12) })), curAcc: curAcc * 100, curAvg, curProf };
+  }
+  const niceStep = (v) => { const pw = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1)))), n = v / pw; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pw; };
+  /** Two lines over 12 months: Now (solid blue) and Target (dashed orange). */
+  function growChart(g) {
+    const W = 360, H = 220, L = 44, R = 18, T = 12, B = 28;
+    const top = Math.max(g.lines[12].now, g.lines[12].target, 100), step = niceStep(top / 4), max = Math.ceil(top / step) * step;
+    const x = (m) => L + (m * (W - L - R)) / 12, y = (v) => T + ((max - Math.max(0, v)) * (H - T - B)) / max;
+    const ticks = []; for (let v = 0; v <= max + 0.01; v += step) ticks.push(v);
+    const fmt = (t) => (t >= 1000 ? "$" + (t / 1000).toFixed(t % 1000 ? 1 : 0) + "k" : "$" + t);
+    const path = (key) => g.lines.map((pt, i) => (i ? "L" : "M") + x(pt.month).toFixed(1) + " " + y(pt[key]).toFixed(1)).join(" ");
+    return `<g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join("")}${[0, 3, 6, 9, 12].map((m) => `<text x="${x(m)}" y="${H - 8}" text-anchor="${m === 0 ? "start" : m === 12 ? "end" : "middle"}">${m === 0 ? "Today" : m + " mo"}</text>`).join("")}</g><path class="gline now" d="${path("now")}"/><path class="gline target" d="${path("target")}"/>`;
   }
   function pageScore() {
     const p = me();
-    const card = API.live ? API.score : SAMPLE_SCORES.find((c) => c.personId === p.id) || SAMPLE_SCORES[0];
-    const team = API.live ? API.team : SAMPLE_SCORES.filter((c) => c.personId === p.id || c.teamBoard);
+    const card = API.live ? API.score : scoreLocal(SAMPLE_SCORES.find((c) => c.personId === p.id) || SAMPLE_SCORES[0]);
+    const team = API.live ? API.team : SAMPLE_SCORES.filter((c) => c.personId === p.id || c.teamBoard).map(scoreLocal);
     const tech = !card.measures.some((m) => m.key === "booking");
     const g = tech && card.basis.quotes ? growCalc(card, 0, 0, 0) : null;
+    const days = SCORE.days;
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
-      <div class="filters"><span class="pill ${card.met === card.of ? "good" : ""}">${card.met} of ${card.of} goals met</span><label class="mute">Period <select id="days">${[7, 30, 60, 90].map((d) => `<option value="${d}" ${d === (API.live ? SCORE.days : 90) ? "selected" : ""}>Last ${d} days</option>`).join("")}</select></label><span class="spacer"></span><span class="mute xs">Your report card — it doesn't change your pay.</span></div>
+      <div class="filters"><span class="pill ${card.met === card.of ? "good" : ""}">${card.met} of ${card.of} goals met</span>${card.trade ? `<span class="pill">${esc(card.trade)}${tech ? ` · profit target ${card.rules.target}%` : ""}</span>` : ""}<label class="mute">Period <select id="days">${[7, 14, 30, 60, 90].map((d) => `<option value="${d}" ${d === days ? "selected" : ""}>Last ${d} days</option>`).join("")}</select></label><span class="spacer"></span><span class="mute xs">Your report card — it doesn't change your pay.</span></div>
       <div class="tiles">${card.measures.map(goalTile).join("")}</div>
-      ${g ? `<section class="card"><h2>Grow My Pay</h2><p class="mute">Move a slider to see what it would be worth a year in sale bonuses (super taken out). Just a what-if — it never pays anything by itself.</p>
+      ${API.live ? "" : `<p class="mute xs" style="margin:-6px 0 0">Built-in sample: the numbers are the last 90 days; only the goals change with the period.</p>`}
+      ${g ? `<section class="card"><h2>Grow My Pay</h2><p class="mute">Move a slider to see what it would be worth in sale bonuses (super taken out). Just a what-if — it never pays anything by itself.</p>
         <div class="two-col" style="margin-top:6px"><div style="display:flex;flex-direction:column;gap:14px">
           <div class="slider"><div class="lab"><span>Quotes accepted</span><b id="lAcc"></b></div><input type="range" id="sAcc" min="0" max="100" step="1" value="${Math.round(g.curAcc)}"></div>
           <div class="slider"><div class="lab"><span>Average sale</span><b id="lSale"></b></div><input type="range" id="sSale" min="500" max="8000" step="100" value="${Math.round(g.curAvg / 100) * 100}"></div>
-          <div class="slider"><div class="lab"><span>Profit after bonus</span><b id="lProf"></b></div><input type="range" id="sProf" min="50" max="75" step="0.5" value="${g.curProf}"></div>
+          <div class="slider"><div class="lab"><span>Profit after bonus</span><b id="lProf"></b></div><input type="range" id="sProf" min="${Math.max(0, card.rules.floor - 5)}" max="${card.rules.target + 15}" step="0.5" value="${g.curProf}"></div>
           <button type="button" class="btn small" id="sReset" style="align-self:flex-start">Back to my numbers</button></div>
-          <div class="tile" style="justify-content:center"><span class="k">A year in sale bonuses</span><b class="stat num" id="gThen"></b><span class="grow" id="gDiff"></span><span class="mute xs" id="gNow"></span></div></div></section>` : ""}
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div class="glegend"><span><i style="background:var(--chart-2)"></i>Now <b class="num" id="gNow"></b></span><span><i style="background:var(--chart-1)"></i>Target <b class="num" id="gThen"></b></span></div>
+            <div class="chart"><svg viewBox="0 0 360 220" role="img" aria-label="Sale bonuses over the next 12 months: now and with the change" id="gChart"></svg></div></div></div>
+        <div class="tiles" style="margin-top:14px"><div class="tile"><span class="k">Extra a week</span><b class="grow num" id="gW"></b></div><div class="tile"><span class="k">Extra a month</span><b class="grow num" id="gM"></b></div><div class="tile"><span class="k">Extra a year</span><b class="grow num" id="gY"></b></div></div></section>` : ""}
       <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Team Board</h2>${S.user.role === "office" ? '<span class="mute xs">The office sees everyone</span>' : `<label class="switch"><input type="checkbox" id="tb" ${card.teamBoard ? "checked" : ""}> Show me on the Team Board</label>`}</div>
         <p class="mute xs" style="margin:4px 0 0">Other people only see you if you switch this on.</p>
-        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th>${["Quotes accepted", "Average sale", "Profit after bonus", "Recalls"].map((h) => `<th class="r">${h}</th>`).join("")}</tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? fmtVal(m) : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td></tr>`; }).join("")}</tbody></table></div></section></div>`);
-    v.querySelector("#days").onchange = (e) => { if (API.live) { SCORE.days = Number(e.target.value); render(); } else toast("The built-in sample only has the last 90 days"); };
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th>${["Quotes accepted", "Average sale", "Profit after bonus", "Recalls"].map((h) => `<th class="r">${h}</th>`).join("")}</tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? fmtVal(m) : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}${c.trade && c.trade !== "Office" ? " · " + esc(c.trade) : ""}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td></tr>`; }).join("")}</tbody></table></div></section></div>`);
+    v.querySelector("#days").onchange = (e) => { SCORE.days = Number(e.target.value); render(); };
     const tb = v.querySelector("#tb"); if (tb) tb.onchange = () => { if (API.live) return act(`/api/scorecard/${p.id}/team-board`, { on: tb.checked }, tb.checked ? "You're on the Team Board" : "You're off the Team Board"); const c = SAMPLE_SCORES.find((x) => x.personId === p.id); if (c) c.teamBoard = tb.checked; toast(tb.checked ? "You're on the Team Board" : "You're off the Team Board"); render(); };
     if (g) {
       const a = v.querySelector("#sAcc"), sl = v.querySelector("#sSale"), pr = v.querySelector("#sProf");
-      const upd = () => { const r = growCalc(card, Number(a.value), Number(sl.value), Number(pr.value)); const d = r.then - r.now; v.querySelector("#lAcc").textContent = a.value + "%"; v.querySelector("#lSale").textContent = money(sl.value).replace(/\.00$/, ""); v.querySelector("#lProf").textContent = pr.value + "%"; v.querySelector("#gThen").textContent = money(r.then); const gd = v.querySelector("#gDiff"); gd.textContent = (Math.abs(d) < 0.5 ? "same as now" : (d > 0 ? "+" : "−") + money(Math.abs(d)) + " a year"); gd.className = "grow " + (d > 0.5 ? "up" : d < -0.5 ? "down" : ""); v.querySelector("#gNow").textContent = "Now: about " + money(r.now) + " a year"; };
-      [a, sl, pr].forEach((x) => (x.oninput = upd));
-      v.querySelector("#sReset").onclick = () => { a.value = Math.round(g.curAcc); sl.value = Math.round(g.curAvg / 100) * 100; pr.value = g.curProf; upd(); };
-      upd();
+      const signed = (n) => (Math.abs(n) < 0.005 ? "$0.00" : (n > 0 ? "+" : "−") + money(Math.abs(n)));
+      const show = (r) => { v.querySelector("#gNow").textContent = money(r.now) + " a year"; v.querySelector("#gThen").textContent = money(r.then) + " a year"; v.querySelector("#gChart").innerHTML = growChart(r); [["#gW", r.perWeek], ["#gM", r.perMonth], ["#gY", r.perYear]].forEach(([id, n]) => { const b = v.querySelector(id); b.textContent = signed(n); b.className = "grow num " + (n > 0.004 ? "up" : n < -0.004 ? "down" : ""); }); };
+      let ask = 0; const moved = new Set(); // a slider still at "my numbers" uses the exact figure (sliders snap to their steps)
+      const val = () => ({ acc: moved.has(a) ? Number(a.value) : r2(g.curAcc), sale: moved.has(sl) ? Number(sl.value) : r2(g.curAvg), prof: moved.has(pr) ? Number(pr.value) : g.curProf });
+      const upd = (fromServer) => {
+        const x = val();
+        v.querySelector("#lAcc").textContent = x.acc + "%"; v.querySelector("#lSale").textContent = money(x.sale).replace(/\.00$/, ""); v.querySelector("#lProf").textContent = x.prof + "%";
+        show(fromServer || growCalc(card, x.acc, x.sale, x.prof));
+        if (API.live && !fromServer) { const n = ++ask; setTimeout(() => { if (n !== ask) return; api(`/api/grow-my-pay/${p.id}?accepted=${x.acc}&sale=${x.sale}&profit=${x.prof}&days=${days}`).then((r) => { if (n === ask && r && r.lines) show(r); }).catch(() => {}); }, 300); }
+      };
+      [a, sl, pr].forEach((x) => (x.oninput = () => { moved.add(x); upd(); }));
+      v.querySelector("#sReset").onclick = () => { moved.clear(); a.value = Math.round(g.curAcc); sl.value = Math.round(g.curAvg / 100) * 100; pr.value = g.curProf; upd(); };
+      upd(API.live && API.grow && API.grow.lines ? API.grow : null);
     }
     return [v];
   }
   function pageTeam() {
-    const team = API.live ? API.team : SAMPLE_SCORES;
-    const v = el(`<section class="card"><div class="secttl"><h2>Team Board · last ${API.live ? SCORE.days : 90} days</h2><span class="mute">The office sees everyone. Each person's report card — it doesn't change pay.</span></div>
-      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th><th class="r">Quotes accepted</th><th class="r">Options</th><th class="r">Average sale</th><th class="r">Profit</th><th class="r">Recalls</th><th class="r">Memberships</th><th class="r">Calls booked</th><th>On board</th></tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? `<span style="color:${m.status === "met" ? "var(--good)" : m.status === "below" ? "var(--bad)" : "inherit"}">${fmtVal(m)}</span>` : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("options")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td><td class="r num">${f("memberships")}</td><td class="r num">${f("booking")}</td><td>${c.teamBoard ? '<span class="pill good">Yes</span>' : '<span class="pill">No</span>'}</td></tr>`; }).join("")}</tbody></table></div></section>`);
+    const team = API.live ? API.team : SAMPLE_SCORES.map(scoreLocal);
+    const v = el(`<section class="card"><div class="secttl"><h2>Team Board · last ${SCORE.days} days</h2><span class="mute">The office sees everyone. Each person's report card — it doesn't change pay.</span></div>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Goals met</th><th class="r">Quotes accepted</th><th class="r">Options</th><th class="r">Average sale</th><th class="r">Profit</th><th class="r">Recalls</th><th class="r">Memberships</th><th class="r">Calls booked</th><th>On board</th></tr></thead><tbody>${team.map((c) => { const f = (k) => { const m = c.measures.find((x) => x.key === k); return m ? `<span style="color:${m.status === "met" ? "var(--good)" : m.status === "below" ? "var(--bad)" : "inherit"}">${fmtVal(m)}</span>` : "—"; }; return `<tr><td><b>${esc(c.name)}</b><br><span class="mute xs">${esc(c.role || "")}${c.trade && c.trade !== "Office" ? " · " + esc(c.trade) : ""}</span></td><td><span class="pill ${c.met === c.of && c.of ? "good" : ""}">${c.met} of ${c.of}</span></td><td class="r num">${f("accepted")}</td><td class="r num">${f("options")}</td><td class="r num">${f("averageSale")}</td><td class="r num">${f("profit")}</td><td class="r num">${f("recalls")}</td><td class="r num">${f("memberships")}</td><td class="r num">${f("booking")}</td><td>${c.teamBoard ? '<span class="pill good">Yes</span>' : '<span class="pill">No</span>'}</td></tr>`; }).join("")}</tbody></table></div></section>`);
     return [v];
   }
   // ---------- office: Tax Holding ----------
@@ -688,7 +892,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   function pagePayslips() {
     const p = me(), w = week(p);
     const rows = API.live
-      ? [...(w.locked ? [] : [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }]), ...API.payslips.map((s) => ({ payDay: "Thu " + s.payDay.slice(8).replace(/^0/, "") + " Dec", total: s.total, hours: s.lines.find((l) => l.kind === "wages")?.snapshot?.buckets ? Object.values(s.lines.find((l) => l.kind === "wages").snapshot.buckets).reduce((a, b) => a + b, 0) : w.worked, tax: Math.round(s.total * 0.21 - 60) }))]
+      ? [...(w.locked ? [] : [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }]), ...API.payslips.map((s) => ({ payDay: "Thu " + s.payDay.slice(8).replace(/^0/, "") + " Dec", total: s.total, hours: s.lines.find((l) => l.kind === "wages")?.snapshot?.buckets ? Object.values(s.lines.find((l) => l.kind === "wages").snapshot.buckets).reduce((a, b) => a + b, 0) : w.worked, tax: taxEstimate(s.total) }))]
       : [{ payDay: WEEK.payDay + " (this week)", total: w.total, hours: w.worked, tax: w.tax, live: true }, ...PAST];
     let ytd = 0; const ytdList = rows.slice().reverse().map((r) => (ytd += r.total)).reverse();
     const v = el(`<section class="card"><h2>Payslips</h2><p class="mute">Tap a week to open it. Year To Date adds up from 1 July.</p><div class="scroll"><table class="table"><thead><tr><th>Pay day</th><th class="r">Hours</th><th class="r">Before tax</th><th class="r">Tax</th><th class="r">Year to date</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-i="${i}" style="cursor:pointer"><td><b>${r.payDay}</b>${r.live ? ' <span class="pill">Not final</span>' : ""}</td><td class="r num">${h1(r.hours)}</td><td class="r num"><b>${money(r.total)}</b></td><td class="r num">${money(r.tax)}</td><td class="r num">${money(ytdList[i])}</td></tr>`).join("")}</tbody></table></div></section>`);
@@ -731,11 +935,14 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 
   // ---------- office: Dashboard (the template's "Payrolls" page) ----------
   const HISTORY = [{ w: "10 Sep", t: 9310.5 }, { w: "17 Sep", t: 9602.0 }, { w: "24 Sep", t: 9875.4 }, { w: "1 Oct", t: 9420.8 }, { w: "8 Oct", t: 9960.1 }, { w: "15 Oct", t: 10188.6 }, { w: "22 Oct", t: 9820.4 }, { w: "29 Oct", t: 10110.0 }, { w: "5 Nov", t: 9655.2 }, { w: "12 Nov", t: 10559.0 }, { w: "19 Nov", t: 9988.7 }, { w: "26 Nov", t: 10240.3 }];
-  const TEAM = { wren: "Electrical", jo: "Electrical", sam: "HVAC", alex: "Office", tilly: "Electrical" };
-  const F = { team: "All teams", who: "Everyone", range: 7 }; // office dashboard filters (kept while the page is open)
+  const F = { group: "all", who: "Everyone", range: 7 }; // office filters (kept while the page is open): group = all | office | tech
+  const inGroup = (p) => F.group === "all" || groupOf(p) === F.group;
+  /** All / Office / Technicians — on the Pay Run and the Dashboard; the tiles follow it. */
+  const groupSeg = () => `<div class="seg" role="group" aria-label="Show">${GROUPS.map(([k, label]) => `<button type="button" data-grp="${k}" aria-pressed="${F.group === k}">${label} (${k === "all" ? PEOPLE.length : PEOPLE.filter((p) => groupOf(p) === k).length})</button>`).join("")}</div>`;
+  const wireGroup = (v) => v.querySelectorAll("[data-grp]").forEach((b) => (b.onclick = () => { F.group = b.dataset.grp; F.who = "Everyone"; render(); }));
   const pct = (now, before) => { const d = ((now - before) / before) * 100; return `<b class="${d < 0 ? "down" : ""}">${d >= 0 ? "+" : ""}${d.toFixed(1)}%</b> since last week`; };
   function pageDash() {
-    const rows = PEOPLE.filter((p) => (F.team === "All teams" || TEAM[p.id] === F.team) && (F.who === "Everyone" || p.name === F.who)).map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const rows = PEOPLE.filter((p) => inGroup(p) && (F.who === "Everyone" || p.name === F.who)).map((p) => ({ p, w: week(p), sg: signOf(p) }));
     const share = rows.length / PEOPLE.length || 1;
     const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
     const waiting = counts().signed + counts().fixes;
@@ -752,7 +959,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
       <div class="banner"><div><b>Welcome back! Let's make payroll.</b><div class="mute">${waiting ? waiting + " things need you before " + WEEK.payDay : "Everything's ready for " + WEEK.payDay}.</div></div><div class="btns"><button type="button" class="btn small" data-go="xero">${I.out} Export for Xero</button><button type="button" class="btn small" data-go="payrun">${I.check} Open pay run</button></div></div>
       <div class="kpi"><div class="tile"><span class="k">Pay this week</span><b class="stat num">${money(tot)}</b><span class="delta">${pct(tot, last)}</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b><span class="delta">${pct(sup, last * 0.12)}</span></div><div class="tile"><span class="k">Waiting on</span><b class="stat num">${waiting}</b><span class="delta">${counts().signed} sign-offs · ${counts().fixes} fixes & flags</span></div><div class="tile"><span class="k">Pay runs this year</span><b class="stat num">${HISTORY.length + 17}</b><span class="delta">next: ${WEEK.payDay}</span></div></div>
-      <div class="filters"><input type="date" value="2026-12-03" aria-label="Pay day"><select aria-label="Pay type"><option>All pay types</option><option>Wages</option><option>Bonuses</option><option>Money back</option></select><select id="f-team" aria-label="Team">${["All teams", "Electrical", "HVAC", "Office"].map((t) => `<option ${t === F.team ? "selected" : ""}>${t}</option>`).join("")}</select><select id="f-who" aria-label="Person">${["Everyone", ...PEOPLE.map((p) => p.name)].map((t) => `<option ${t === F.who ? "selected" : ""}>${t}</option>`).join("")}</select>${rows.length !== PEOPLE.length ? `<span class="pill orange">${rows.length} of ${PEOPLE.length} people</span>` : ""}<span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="xero">Send to Xero →</button></div>
+      <div class="filters"><input type="date" value="2026-12-03" aria-label="Pay day"><select aria-label="Pay type"><option>All pay types</option><option>Wages</option><option>Bonuses</option><option>Money back</option></select>${groupSeg()}<select id="f-who" aria-label="Person">${["Everyone", ...PEOPLE.filter(inGroup).map((p) => p.name)].map((t) => `<option ${t === F.who ? "selected" : ""}>${t}</option>`).join("")}</select>${rows.length !== PEOPLE.length ? `<span class="pill orange">${rows.length} of ${PEOPLE.length} people</span>` : ""}<span class="spacer"></span><button type="button" class="btn small ghost" style="color:var(--orange-ink)" data-go="xero">Send to Xero →</button></div>
       <div class="two-col">
         <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Pay History · weekly total before tax</h2><select id="f-range" style="font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)" aria-label="Range">${[[7, "Last 7 weeks"], [13, "Last 13 weeks"]].map(([n, t]) => `<option value="${n}" ${n === F.range ? "selected" : ""}>${t}</option>`).join("")}</select></div>
           <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly pay total, last 7 weeks"><g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g><g class="axis">${ticks.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">$${(t / 1000).toFixed(0)}k</text>`).join("")}${all.map((a, i) => (all.length > 8 && i % 2 === all.length % 2 && !a.now ? "" : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" ${a.now ? 'font-weight="700"' : ""}>${a.w}</text>`)).join("")}</g>
@@ -761,36 +968,79 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
         <section class="card"><h2>Staff Type</h2><div class="donut" style="margin-top:10px"><svg viewBox="0 0 120 120" role="img" aria-label="Staff by type">${segs}<text class="mid" x="60" y="68" text-anchor="middle">${rows.length}</text></svg><div class="legend">${types.map(([k, c, , col]) => `<span><i style="background:${col}"></i>${k}<b>${c} · ${Math.round((c / n) * 100)}%</b></span>`).join("")}</div></div></section>
       </div>
       <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Staff List</h2><button type="button" class="btn small" data-go="payrun">See all</button></div>
-        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Role</th><th class="r">Hours</th><th class="r">Overtime</th><th class="r">Pay</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b></td><td>${r.p.role}</td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${r.w.ot1 + r.w.ot2 ? h1(r.w.ot1 + r.w.ot2) : "—"}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td><td><button type="button" class="act" data-slip="${r.p.id}">Open payslip</button></td></tr>`).join("")}</tbody></table></div></section>
+        <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th>Role</th><th class="r">Hours</th><th class="r">Overtime</th><th class="r">Pay</th><th>Signed</th><th>Action</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b></td><td>${r.p.role}</td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${r.w.ot1 + r.w.ot2 ? h1(r.w.ot1 + r.w.ot2) : "—"}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${signPill(r.sg)}</td><td><button type="button" class="act" data-slip="${r.p.id}">Open payslip</button></td></tr>`).join("")}</tbody></table></div></section>
     </div>`);
-    v.querySelector("#f-team").onchange = (e) => { F.team = e.target.value; F.who = "Everyone"; render(); };
+    wireGroup(v);
     v.querySelector("#f-who").onchange = (e) => { F.who = e.target.value; render(); };
     v.querySelector("#f-range").onchange = (e) => { F.range = Number(e.target.value); render(); };
     const tip = v.querySelector("#tip"), cross = v.querySelector("#cross"), svg = v.querySelector("#chart svg");
     v.querySelectorAll(".hit").forEach((h) => { const i = Number(h.dataset.i), a = all[i]; const show = () => { const box = svg.getBoundingClientRect(); const px = (pts[i][0] / W) * box.width, py = (pts[i][1] / H) * box.height; tip.innerHTML = `${a.w}${a.now ? " (this week)" : ""}<br><b>${money(a.t)}</b>`; tip.hidden = false; tip.style.left = px + "px"; tip.style.top = py + "px"; cross.style.display = ""; cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); }; h.onmouseenter = show; h.onfocus = show; h.ontouchstart = show; });
     svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
-    v.querySelectorAll("[data-slip]").forEach((b) => (b.onclick = () => { const p = PEOPLE.find((x) => x.id === b.dataset.slip), w = week(p); sheet("Payslip · " + p.name, el(`<div class="lines"><div class="l"><span>Hours</span><b class="num">${h1(w.worked)}</b></div><div class="l"><span>Wages</span><b class="num">${money(w.wages)}</b></div><div class="l"><span>Bonuses + reviews</span><b class="num">${money(w.bonuses + w.reviews)}</b></div><div class="l"><b>Before tax</b><b class="num">${money(w.total)}</b></div><div class="l"><span>Tax (estimate)</span><b class="num">− ${money(w.tax)}</b></div><div class="l"><span>Super (on top)</span><b class="num">${money(w.sup)}</b></div><div class="l"><b>Into their bank</b><b class="num">${money(w.net)}</b></div></div>`)); }));
+    v.querySelectorAll("[data-slip]").forEach((b) => (b.onclick = () => { const p = PEOPLE.find((x) => x.id === b.dataset.slip), w = week(p); sheet("Payslip · " + p.name, el(`<div class="lines"><div class="l"><span>Hours</span><b class="num">${h1(w.worked)}</b></div>${payLines(w).map((l) => `<div class="l"${l.warn ? ' style="color:var(--bad)"' : ""}><span>${esc(l.k)}</span><b class="num">${money(l.v)}</b></div>`).join("")}<div class="l"><b>Before tax</b><b class="num">${money(w.total)}</b></div><div class="l"><span>Tax (estimate)</span><b class="num">− ${money(w.tax)}</b></div><div class="l"><span>Super (on top)</span><b class="num">${money(w.sup)}</b></div><div class="l"><b>Into their bank</b><b class="num">${money(w.net)}</b></div></div>`)); }));
     return [v];
   }
 
-  // ---------- office: Pay Run ----------
+  // ---------- office: Pay Run (with who's signed, reminders and the owner's Thursday check) ----------
+  const OPEN = new Set(); // people opened for the Thursday check (kept while the page is open)
+  const questionFor = (p, i) => (API.live ? (API.questions || []).filter((q) => q.personId === p.id && q.day === DAYS_ISO[i]).pop() : S.questions.filter((q) => q.who === p.id && q.day === i).pop());
+  /** One person's days: start, lunch, finish and total — accept, edit or question each one. */
+  function checkDays(p) {
+    const lw = API.live ? API.weeks[p.id] : null, locked = approved();
+    const rows = DAYS.map((d, i) => {
+      const day = lw ? lw.wages.days[i] : null, paid = dayHours(p, i), st = dayState(p, i), q = questionFor(p, i);
+      if (!paid) return `<tr><td><b>${d}</b></td><td colspan="4" class="mute">${esc(leaveOn(p, i) || "Day off")}</td><td></td><td></td></tr>`;
+      const from = day ? t12(day.from) : "7:00 am", to = day ? t12(day.to) : endOf(paid), lunch = day ? day.lunch : 30;
+      const pill = (st === "accepted" ? '<span class="pill good">Accepted</span>' : st === "fix sent" ? '<span class="pill orange">Fix with office</span>' : st === "approved" ? '<span class="pill good">Fixed</span>' : st === "declined" ? '<span class="pill bad">Fix declined</span>' : '<span class="pill">To check</span>') + (q ? ` <span class="pill ${q.state === "answered" ? "good" : "orange"}" title="${esc(q.question)}">${q.state === "answered" ? "Answered" : "Question sent"}</span>` : "");
+      const acts = locked ? "" : `${st === "waiting" ? `<button type="button" class="act" data-acc="${p.id}:${i}">Accept</button>` : ""}<button type="button" class="act plain" data-edit="${p.id}:${i}">Edit</button><button type="button" class="act plain" data-ask="${p.id}:${i}">Question</button>`;
+      return `<tr><td><b>${d}</b></td><td>${from}</td><td class="r num">${lunch ? lunch + " min" : "—"}</td><td>${to}${day && day.fixed ? ' <span class="mute xs">fixed</span>' : ""}</td><td class="r num"><b>${h1(paid)}</b></td><td>${pill}${q && q.state === "answered" && q.answer ? `<div class="mute xs">“${esc(q.answer)}”</div>` : ""}</td><td class="chk">${acts}</td></tr>`;
+    }).join("");
+    return `<div class="scroll"><table class="table"><thead><tr><th>Day</th><th>Start</th><th class="r">Lunch</th><th>Finish</th><th class="r">Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  function askQuestion(p, i) {
+    const body = el(`<div class="form"><p class="mute">${esc(p.name.split(" ")[0])} gets a text and answers in the app. Please answer before 9 am.</p><label>Your question about ${DAYS[i]}<textarea id="qtext" rows="3" placeholder="e.g. You finished at 4:41 pm — was that the Epsom job running over?"></textarea></label><button type="button" class="btn primary" id="go">${I.mail} Send question</button></div>`);
+    const close = sheet(`Question for ${p.name.split(" ")[0]} · ${DAYS[i]}`, body);
+    body.querySelector("#go").onclick = () => { const question = body.querySelector("#qtext").value.trim(); if (question.length < 3) return toast("Write the question first."); if (API.live) return act(`/api/questions/${p.id}`, { day: DAYS_ISO[i], question }, "Text sent: please answer before 9 am").then((ok) => ok && close()); S.questions.push({ who: p.id, day: i, question, state: "open" }); save(); close(); toast("Text sent: please answer before 9 am"); render(); };
+  }
   function pagePayRun() {
-    const rows = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const all = PEOPLE.map((p) => ({ p, w: week(p), sg: signOf(p) }));
+    const rows = all.filter((r) => inGroup(r.p));
     const tot = rows.reduce((a, r) => a + r.w.total, 0), sup = rows.reduce((a, r) => a + r.w.sup, 0), back = rows.reduce((a, r) => a + r.w.moneyBack, 0);
-    const ok = allSigned();
+    const ok = allSigned(), notSigned = all.filter((r) => !isDone(r.sg)).length, signedHere = rows.filter((r) => isDone(r.sg)).length;
+    const label = F.group === "office" ? " · office" : F.group === "tech" ? " · technicians" : "";
+    const toCheck = (r) => r.w.hours.filter((h, i) => h > 0 && dayState(r.p, i) === "waiting").length;
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
-      <div class="tiles"><div class="tile"><span class="k">To pay ${WEEK.payDay}</span><b class="stat num">${money(tot)}</b><span class="mute">before tax · ${PEOPLE.length} people</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(back)}</b></div><div class="tile"><span class="k">Status</span><b class="stat">${approved() ? (API.live && API.run.run.state === "paid" ? "In Xero" : "Approved") : "Draft"}</b><span class="mute">${ok ? "Everyone has signed" : counts().signed + " not signed yet"}</span></div></div>
-      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Everyone · ${WEEK.start} – ${WEEK.end}</h2><div class="actions" style="margin:0">${approved() ? '<span class="pill good">Approved · ready for Xero</span>' : `<button type="button" class="btn primary" id="approve" ${ok ? "" : "disabled"}>${I.check} Approve pay run</button>${ok ? "" : '<button type="button" class="btn small" id="anyway">Approve anyway…</button>'}`}</div></div>
-      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Total</th><th>Signed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.p.name}</b><br><span class="mute xs">${r.p.role}</span></td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${money(r.w.wages)}</td><td class="r num">${money(r.w.bonuses + r.w.reviews)}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${r.sg.state === "signed" ? '<span class="pill good">Signed</span>' : r.sg.state === "flagged" ? '<span class="pill orange">Flagged</span>' : '<span class="pill">Waiting</span>'}</td></tr>`).join("")}</tbody></table></div></section></div>`);
+      <div class="filters">${groupSeg()}<span class="spacer"></span><span class="mute xs">Sign-off opens ${WEEK.opens} · closes ${WEEK.closes}</span></div>
+      <div class="tiles"><div class="tile"><span class="k">To pay ${WEEK.payDay}${label}</span><b class="stat num">${money(tot)}</b><span class="mute">before tax · ${rows.length} ${rows.length === 1 ? "person" : "people"}</span></div><div class="tile"><span class="k">Super</span><b class="stat num">${money(sup)}</b></div><div class="tile"><span class="k">Money back</span><b class="stat num">${money(back)}</b></div><div class="tile"><span class="k">Signed${label}</span><b class="stat num">${signedHere} of ${rows.length}</b><span class="mute">${rows.length - signedHere ? rows.length - signedHere + " not yet" : "all done ✓"}</span></div><div class="tile"><span class="k">Status</span><b class="stat">${approved() ? (API.live && API.run.run.state === "paid" ? "In Xero" : "Approved") : "Draft"}</b><span class="mute">${ok ? "Everyone has signed" : notSigned + " not signed yet"}</span></div></div>
+      <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Everyone · ${WEEK.start} – ${WEEK.end}</h2><div class="actions" style="margin:0"><button type="button" class="btn small" id="remind" ${notSigned ? "" : "disabled"}>${I.mail} Send reminder${!API.live && S.reminders ? ` (${S.reminders} sent)` : ""}</button>${approved() ? '<span class="pill good">Approved · ready for Xero</span>' : `<button type="button" class="btn primary" id="approve" ${ok ? "" : "disabled"}>${I.check} Approve pay run</button>${ok ? "" : '<button type="button" class="btn small" id="anyway">Approve anyway…</button>'}`}</div></div>
+      <p class="mute xs" style="margin:6px 0 0">Thursday check: open a person to see each day's start, lunch and finish — accept it, edit it, or send a question by text.</p>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r">Wages</th><th class="r">Allowances &amp; leave</th><th class="r">Bonuses</th><th class="r">Total</th><th>Signed</th><th>Check</th></tr></thead><tbody>${rows.map((r) => { const open = OPEN.has(r.p.id), n = toCheck(r); return `<tr><td><b>${esc(r.p.name)}</b><br><span class="mute xs">${esc(r.p.role)} · ${groupOf(r.p) === "office" ? "Office" : "Technician"}</span></td><td class="r num">${h1(r.w.worked)}</td><td class="r num">${money(r.w.wages)}</td><td class="r num">${money(r.w.allowanceTotal + r.w.mealTotal + r.w.leave)}</td><td class="r num">${money(r.w.bonuses + r.w.reviews + r.w.extraPay)}</td><td class="r num"><b>${money(r.w.total)}</b></td><td>${signPill(r.sg)}</td><td class="chk"><button type="button" class="act" data-open="${r.p.id}" aria-expanded="${open}">${open ? "Close ▴" : `Check days${n ? " (" + n + ")" : ""} ▾`}</button></td></tr><tr class="more" ${open ? "" : "hidden"}><td colspan="8">${checkDays(r.p)}</td></tr>`; }).join("")}</tbody></table></div></section></div>`);
+    v.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const id = b.dataset.open; if (OPEN.has(id)) OPEN.delete(id); else OPEN.add(id); const tr = b.closest("tr").nextElementSibling; tr.hidden = !OPEN.has(id); b.setAttribute("aria-expanded", String(OPEN.has(id))); b.textContent = OPEN.has(id) ? "Close ▴" : "Check days ▾"; }));
+    const who = (ref) => { const [id, i] = ref.split(":"); return [PEOPLE.find((x) => x.id === id), Number(i)]; };
+    v.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { const [p, i] = who(b.dataset.acc); if (API.live) return act(`/api/days/${p.id}/accept`, { day: DAYS_ISO[i] }, `${DAYS[i]} accepted`); S.days[p.id + ":" + i] = "ok"; save(); toast(`${DAYS[i]} accepted`); render(); }));
+    v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const [p, i] = who(b.dataset.edit); openFix(p, i, true); }));
+    v.querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => { const [p, i] = who(b.dataset.ask); askQuestion(p, i); }));
+    wireGroup(v);
+    v.querySelector("#remind").onclick = () => { if (API.live) return api("/api/reminders", {}).then((r) => { toast(`Reminder text sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}`); render(); }).catch((e) => toast(e.message)); S.reminders++; save(); toast(`Reminder text sent to ${notSigned} ${notSigned === 1 ? "person" : "people"} (pretend)`); render(); };
     const ap = v.querySelector("#approve"); if (ap) ap.onclick = () => { if (API.live) return act("/api/pay-run/approve", {}, "Pay run approved — every line is locked"); S.approved = true; save(); toast("Pay run approved"); render(); };
-    const an = v.querySelector("#anyway"); if (an) an.onclick = () => { const body = el(`<div class="form"><p class="msg bad">${counts().signed} people haven't signed. Approving anyway is logged with your reason.</p><label>Reason<textarea id="why" rows="2"></textarea></label><button type="button" class="btn bad" id="go">Approve anyway</button></div>`); const close = sheet("Approve Anyway?", body); body.querySelector("#go").onclick = () => { if (body.querySelector("#why").value.trim().length < 5) return toast("Write a reason first."); if (API.live) { act("/api/pay-run/approve", { reason: body.querySelector("#why").value.trim() }, "Approved anyway (logged)").then((ok) => ok && close()); return; } S.approved = true; save(); close(); toast("Approved anyway (logged)"); render(); }; };
+    const an = v.querySelector("#anyway"); if (an) an.onclick = () => { const body = el(`<div class="form"><p class="msg bad">${notSigned} ${notSigned === 1 ? "person hasn't" : "people haven't"} signed. Approving anyway is logged with your reason.</p><label>Reason<textarea id="why" rows="2"></textarea></label><button type="button" class="btn bad" id="go">Approve anyway</button></div>`); const close = sheet("Approve Anyway?", body); body.querySelector("#go").onclick = () => { if (body.querySelector("#why").value.trim().length < 5) return toast("Write a reason first."); if (API.live) { act("/api/pay-run/approve", { reason: body.querySelector("#why").value.trim() }, "Approved anyway (logged)").then((ok) => ok && close()); return; } S.approved = true; save(); close(); toast("Approved anyway (logged)"); render(); }; };
     return [v];
   }
 
-  // ---------- office: Who's Signed ----------
-  function pageSigned() {
-    const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Who's Signed · closes ${WEEK.closes}</h2><button type="button" class="btn small" id="remind">Send reminder text${S.reminders ? ` (${S.reminders} sent)` : ""}</button></div><div class="rows" style="margin-top:8px">${PEOPLE.map((p) => { const sg = signOf(p), w = week(p); return `<div class="row sub"><div class="meta"><b>${p.name}</b><span class="mute">${w.done} of ${w.finished} days done · ${money(w.total)}</span></div>${sg.state === "signed" ? `<span class="pill good">Signed ${sg.at}</span>` : sg.state === "flagged" ? '<span class="pill orange">Flagged — see Fixes & Flags</span>' : '<span class="pill">Waiting</span>'}</div>`; }).join("")}</div></section>`);
-    v.querySelector("#remind").onclick = () => { S.reminders++; save(); toast(`Reminder text sent to ${counts().signed} people (pretend)`); if (!API.live) render(); };
+  // ---------- office: Settings (trade targets) ----------
+  const TRADES = ["Electrical", "Plumbing", "HVAC", "Solar"];
+  function pageSettings() {
+    const t = TARGETS();
+    const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
+      <section class="card"><h2>Trade Targets</h2><p class="mute">The profit after bonus each trade needs for a full bonus. The floor is 10 points under it — at or under the floor the bonus is $0. Scorecards use the same target.</p>
+        <div class="form" style="margin-top:12px"><div class="targets">${TRADES.map((k) => `<label>${k} (%)<input type="number" inputmode="decimal" data-trade="${k}" value="${t[k] ?? ""}" min="1" max="99" step="0.5"><span class="mute xs" data-floor="${k}">Floor ${t[k] != null ? r2(t[k] - 10) + "%" : "—"}</span></label>`).join("")}</div>
+        <div class="actions" style="margin:0;align-items:center"><button type="button" class="btn primary" id="saveT">${I.check} Save targets</button><span class="mute xs">Every change is logged with who and when.</span></div></div></section>
+      <section class="card"><h2>Sign-Off Times</h2><div class="lines" style="margin-top:6px"><div class="l"><span>Opens</span><b>${WEEK.opens[0].toUpperCase() + WEEK.opens.slice(1)}</b></div><div class="l"><span>Closes</span><b>${WEEK.closes}</b></div><div class="l"><span>Questions answered by</span><b>Thu 9:00 am</b></div><div class="l"><span>Pay day</span><b>Thursday</b></div></div></section></div>`);
+    v.querySelectorAll("[data-trade]").forEach((i) => (i.oninput = () => { const n = Number(i.value); v.querySelector(`[data-floor="${i.dataset.trade}"]`).textContent = n > 0 ? `Floor ${r2(n - 10)}%` : "Floor —"; }));
+    v.querySelector("#saveT").onclick = () => {
+      const targets = {}; for (const i of v.querySelectorAll("[data-trade]")) { const n = Number(i.value); if (!(n > 0 && n < 100)) return toast(`${i.dataset.trade}: pick a target between 1 and 99%`); targets[i.dataset.trade] = n; }
+      if (API.live) return act("/api/settings/targets", { targets }, "Trade targets saved");
+      S.targets = { ...S.targets, ...targets }; save(); toast("Trade targets saved"); render();
+    };
     return [v];
   }
 
@@ -832,9 +1082,9 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- office: Xero ----------
   function pageXero() {
     const rows = PEOPLE.map((p) => ({ p, w: week(p) }));
-    const csv = ["Name,Ordinary h,OT 1.5x h,OT 2x h,Wages,Bonuses,Reviews,Money back,Super", ...rows.map(({ p, w }) => [p.name, w.ord.toFixed(2), w.ot1.toFixed(2), w.ot2.toFixed(2), w.wages.toFixed(2), w.bonuses.toFixed(2), w.reviews.toFixed(2), w.moneyBack.toFixed(2), w.sup.toFixed(2)].join(","))].join("\n");
+    const csv = ["Name,Ordinary h,OT 1.5x h,OT 2x h,Wages,Allowances & meals,Leave,Bonuses,Reviews,Extra Pay,Money back,Super", ...rows.map(({ p, w }) => [p.name, w.ord.toFixed(2), w.ot1.toFixed(2), w.ot2.toFixed(2), w.wages.toFixed(2), (w.allowanceTotal + w.mealTotal).toFixed(2), w.leave.toFixed(2), w.bonuses.toFixed(2), w.reviews.toFixed(2), w.extraPay.toFixed(2), w.moneyBack.toFixed(2), w.sup.toFixed(2)].join(","))].join("\n");
     const v = el(`<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Xero Sheet · week ending ${WEEK.end}</h2><p class="mute">${approved() ? "Approved — copy into Xero." : "Not approved yet — figures can still change."}</p></div><div class="actions" style="margin:0"><button type="button" class="btn primary" id="copy" ${approved() ? "" : "disabled"}>${I.out} Copy for Xero</button>${API.live && approved() && API.run.run.state !== "paid" ? '<button type="button" class="btn small good" id="xeroed">Mark entered in Xero</button>' : ""}</div></div>
-      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th class="r">Ordinary</th><th class="r">1.5×</th><th class="r">2×</th><th class="r">Wages</th><th class="r">Bonuses</th><th class="r">Reviews</th><th class="r">Money back</th><th class="r">Super</th></tr></thead><tbody>${rows.map(({ p, w }) => `<tr><td><b>${p.name}</b></td><td class="r num">${w.ord.toFixed(2)}</td><td class="r num">${w.ot1.toFixed(2)}</td><td class="r num">${w.ot2.toFixed(2)}</td><td class="r num">${money(w.wages)}</td><td class="r num">${money(w.bonuses)}</td><td class="r num">${money(w.reviews)}</td><td class="r num">${money(w.moneyBack)}</td><td class="r num">${money(w.sup)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Name</th><th class="r">Ordinary</th><th class="r">1.5×</th><th class="r">2×</th><th class="r">Wages</th><th class="r">Allowances</th><th class="r">Leave</th><th class="r">Bonuses &amp; Extra Pay</th><th class="r">Reviews</th><th class="r">Money back</th><th class="r">Super</th></tr></thead><tbody>${rows.map(({ p, w }) => `<tr><td><b>${p.name}</b></td><td class="r num">${w.ord.toFixed(2)}</td><td class="r num">${w.ot1.toFixed(2)}</td><td class="r num">${w.ot2.toFixed(2)}</td><td class="r num">${money(w.wages)}</td><td class="r num">${money(w.allowanceTotal + w.mealTotal)}</td><td class="r num">${money(w.leave)}</td><td class="r num">${money(w.bonuses + w.extraPay)}</td><td class="r num">${money(w.reviews)}</td><td class="r num">${money(w.moneyBack)}</td><td class="r num">${money(w.sup)}</td></tr>`).join("")}</tbody></table></div>
       <p class="mute xs" style="margin:10px 0 0">Bonuses already include super — never add super on top of them.</p><textarea id="csvbox" class="mute xs" style="width:100%;margin-top:10px;font-family:monospace;height:90px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);color:var(--ink)" readonly>${esc(csv)}</textarea></section>`);
     v.querySelector("#copy").onclick = async () => { try { await navigator.clipboard.writeText(csv); toast("Copied — paste into Xero"); } catch { v.querySelector("#csvbox").select(); toast("Select all and copy the text below"); } };
     const xe = v.querySelector("#xeroed"); if (xe) xe.onclick = () => act("/api/pay-run/xero-entered", {}, "Marked as entered in Xero — payslips are final");
@@ -842,9 +1092,9 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   }
 
   // ---------- shell ----------
-  const ROUTES = { dash: pageDash, bonuses: pageBonuses, score: pageScore, team: pageTeam, tax: pageTax, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, signed: pageSigned, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
-  const TITLES = { dash: "Payroll", bonuses: "My Bonuses", score: "My Scorecard", team: "Team Board", tax: "Tax Holding", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "This Thursday", signed: "Who's Signed", fixes: "Fixes & Flags", xero: "Xero Sheet" };
-  function route() { const h = (location.hash || "").replace("#", ""); if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; }
+  const ROUTES = { dash: pageDash, bonuses: pageBonuses, score: pageScore, team: pageTeam, tax: pageTax, home: pageHome, hours: pageHours, payslips: pagePayslips, receipts: pageReceipts, timeoff: pageTimeOff, payrun: pagePayRun, settings: pageSettings, fixes: () => (API.live ? pageFixesLive() : pageFixes()), xero: pageXero };
+  const TITLES = { dash: "Payroll", bonuses: "My Bonuses", score: "My Scorecard", team: "Team Board", tax: "Tax Holding", home: "My Pay", hours: "My Hours", payslips: "Payslips", receipts: "Receipts", timeoff: "Time Off", payrun: "Pay Run", settings: "Settings", fixes: "Fixes & Flags", xero: "Xero Sheet" };
+  function route() { const h = (location.hash || "").replace("#", ""); if (h === "signed") { history.replaceState(null, "", "#payrun"); return "payrun"; } if (ROUTES[h]) return h; return S.side === "office" ? "dash" : "home"; } // Who's Signed is now part of the Pay Run
   function go(h) { if (location.hash !== "#" + h) location.hash = h; else render(); }
   function setSide(side) { S.side = side; save(); go(side === "office" ? "dash" : "home"); }
   function applyTheme() { const r = document.documentElement; if (S.theme) r.setAttribute("data-theme", S.theme); document.querySelectorAll("[data-theme-pick]").forEach((b) => b.setAttribute("aria-pressed", String((S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === b.dataset.themePick))); }
@@ -881,10 +1131,10 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     if (PAGES.staff.some((p) => p[0] === page) !== (S.side === "staff")) { S.side = PAGES.staff.some((p) => p[0] === page) ? "staff" : "office"; save(); }
     const admin = S.user.role === "office";
     const c = counts();
-    const navHtml = (list, withIcons, short = false) => list.map(([k, label, icon, sh]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${short && sh ? sh : label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "signed" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
+    const navHtml = (list, withIcons, short = false) => list.map(([k, label, icon, sh]) => `<button type="button" data-go="${k}" ${k === page ? 'aria-current="page"' : ""}>${withIcons ? icon : ""}<span>${short && sh ? sh : label}</span>${k === "fixes" && c.fixes ? `<span class="count">${c.fixes}</span>` : k === "payrun" && c.signed ? `<span class="count">${c.signed}</span>` : ""}</button>`).join("");
     const nav = document.getElementById("nav");
-    nav.innerHTML = `${admin ? `<div class="sec">Office</div>${navHtml(PAGES.office, true)}<div class="sec">View as staff</div>` : `<div class="sec">Me</div>`}${navHtml(PAGES.staff, true)}<div class="sec">Support</div><button type="button" data-noop>${I.cog}<span>Settings</span></button>`;
-    nav.querySelector("[data-noop]").onclick = () => toast("Settings come later in the prototype");
+    nav.innerHTML = `${admin ? `<div class="sec">Office</div>${navHtml(PAGES.office, true)}<div class="sec">View as staff</div>` : `<div class="sec">Me</div>`}${navHtml(PAGES.staff, true)}${admin ? "" : `<div class="sec">Support</div><button type="button" data-noop>${I.cog}<span>Settings</span></button>`}`;
+    const noop = nav.querySelector("[data-noop]"); if (noop) noop.onclick = () => toast("Settings come later in the prototype");
     document.querySelector("[data-logout]").onclick = () => { S.user = null; S.sign = S.sign; save(); location.hash = ""; render(); toast("Logged out"); };
     document.getElementById("tabbar").innerHTML = navHtml(PAGES[S.side], true, true);
     document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));

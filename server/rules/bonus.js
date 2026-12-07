@@ -115,7 +115,7 @@ export function jobBonus(job, people, s, extraCost = 0) {
   const fullBonus = sub * bonusPct / 100; // the profit check always counts the FULL bonus, whoever earns it
   if (bigEnough && share === 0) flags.push({ kind: "under-floor", text: `Margin before bonus ${marginBefore}% is at or under the floor ${floor}%` });
 
-  const formula = share === 1 ? `${marginBefore}% − ${bonusPct}% bonus = ${round2(before - bonusPct)}% ≥ ${target}% target → full jars`
+  const formula = !bigEnough ? `Job under the $${s.minJobSubtotal} minimum (before GST) → no bonus` : share === 1 ? `${marginBefore}% − ${bonusPct}% bonus = ${round2(before - bonusPct)}% ≥ ${target}% target → full jars`
     : share === 0 ? `${marginBefore}% is at or under the ${floor}% floor → no bonus`
     : `(${marginBefore} − ${floor}) ÷ (${s.bonusFloorPts} + ${bonusPct}) = ${round2(share * 100)}% of each jar`;
   const working = {

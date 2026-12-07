@@ -319,7 +319,7 @@ export class Payroll {
         { key: "finished", label: "Job Finished", done: finished },
         { key: "paid", label: "Customer Paid", done: customerPaid },
         { key: "hold", label: job.recallOpen ? "Recall Open" : "30-Day Hold", done: holdDone, detail: job.recallOpen ? "frozen" : r.holdEnds ? `ends ${r.holdEnds}` : null, blocked: Boolean(job.recallOpen) },
-        { key: "bonus", label: "Bonus Paid", done: allPaid, detail: r.payDay ? (allPaid ? r.payDay : `pays ${r.payDay}`) : null, none: group === "missed" },
+        { key: "bonus", label: "Bonus Paid", done: allPaid, detail: group === "missed" ? null : job.recallOpen ? "after the recall is done" : r.payDay ? (allPaid ? r.payDay : `pays ${r.payDay}`) : null, none: group === "missed" },
       ];
       const current = stage.findIndex((x) => !x.done);
       cards.push({ jobId: job.id, jobNumber: job.number, trade: job.trade, subtotal: r.subtotal, marginBefore: r.marginBefore, margin: r.margin, target: r.target, floor: r.floor, share: r.share ?? null, status: r.status, group: archived.has(job.id) && group === "missed" ? "archived" : group, payDay: r.payDay ?? null, reason: r.reason, membershipSold: Boolean(job.membershipSold), financeFeePct: job.financeFeePct ?? null, receiptCost: r.receiptCost, recallOpen: Boolean(job.recallOpen), lines: mine, estimate, missed, missedMoney, partBonus: r.status === "part", flags: r.flags || [], working: r.working, stage: stage.map((x, i) => ({ ...x, current: i === current })), seller: people.find((p) => p.id === job.soldById)?.name ?? null });
