@@ -333,7 +333,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 <script>
 (function () {
   // ---------- made-up data (nobody real) ----------
-  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 2:00 pm", opens: "when you clock off Wednesday, or 5 pm" };
+  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 5:30 am", opens: "when you clock off Wednesday, or 5 pm" };
   const DAYS = ["Thu 26 Nov", "Fri 27 Nov", "Sat 28 Nov", "Sun 29 Nov", "Mon 30 Nov", "Tue 1 Dec", "Wed 2 Dec"];
   // bonuses = job lines "to you" (super already taken out of the pot); reviews = how many Google reviews ($30 pot → $26.79 + super)
   const mk = (id, name, role, rate, hours, bonuses, moneyBack, reviews, extra = {}) => ({ id, name, role, rate, hours, bonuses, moneyBack, reviews, group: "tech", allowances: [], leave: [], ...extra });
@@ -466,7 +466,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const val = (b) => b.ordinary * p.rate + b.ot1 * p.rate * 1.5 + b.ot2 * p.rate * 2;
     const pick = val(daily) > val(weekly) + 0.004 ? daily : weekly;
     const sat1 = Math.min(sat, 2), sat2 = Math.max(sat - 2, 0);
-    return { ord: r2(pick.ordinary), ot1: r2(pick.ot1 + sat1), ot2: r2(pick.ot2 + sat2 + sun), wages: r2(val(pick) + sat1 * p.rate * 1.5 + sat2 * p.rate * 2 + sun * p.rate * 2), method: pick === daily ? "daily" : "weekly" };
+    return { ord: r2(pick.ordinary), ot1: r2(pick.ot1 + sat1), ot2: r2(pick.ot2 + sat2 + sun), wages: r2(val(pick) + sat1 * p.rate * 1.5 + sat2 * p.rate * 2 + sun * p.rate * 2), ordPay: r2(pick.ordinary * p.rate), method: pick === daily ? "daily" : "weekly" };
   }
   function weekLocal(p) {
     const hours = p.hours.map((_, i) => dayHours(p, i));
@@ -479,7 +479,8 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const moneyBack = r2(p.moneyBack.reduce((a, b) => a + b.amt, 0));
     const total = r2(wg.wages + allowanceTotal + leave + bonuses + reviews);
     const tax = taxEstimate(total);
-    const sup = r2(r2((wg.wages + allowanceTotal + leave) * 0.12) + p.bonuses.reduce((a, b) => a + r2(b.amt * 0.12), 0) + p.reviews * 3.21);
+    const superable = allowances.reduce((a, l) => a + (l.superable ?? (l.name === "all-purpose" ? 0 : l.amount)), 0); // Kat #11: no super on overtime (or the all-purpose top-up on it)
+    const sup = r2(r2((wg.ordPay + superable + leave) * 0.12) + p.bonuses.reduce((a, b) => a + r2(b.amt * 0.12), 0) + p.reviews * 3.21);
     const done = hours.filter((h, i) => h > 0 && dayState(p, i) !== "waiting").length;
     const finished = hours.filter((h) => h > 0).length;
     const certMissing = (p.sick || []).filter((d) => !S.certs[p.id + ":" + d]).map((d) => ({ day: d }));
@@ -633,7 +634,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     svg.onmouseleave = () => { tip.hidden = true; cross.style.display = "none"; };
     return [v, el(`<p class="note">${RULES_NOTE}</p>`)];
   }
-  const RULES_NOTE = "Pay rules: a weekday past 7.6 h, or a week past 38 h (whichever pays more), is overtime — first 2 h at 1.5×, then 2×. Saturday: first 2 h at 1.5×, then 2×; Sunday 2×. Allowances and leave get 12% super on top; bonuses already include theirs. Tax is a rough estimate — Xero has the real figure.";
+  const RULES_NOTE = "Pay rules: a weekday past 7.6 h, or a week past 38 h (whichever pays more), is overtime — first 2 h at 1.5×, then 2×. Saturday: first 2 h at 1.5×, then 2×; Sunday 2×. Super (12%) goes on top of ordinary hours, allowances and leave, never on overtime; bonuses already include theirs. Tax is a rough estimate — Xero has the real figure.";
   function pageHomeCards() {
     const p = me(), w = week(p), sg = signOf(p);
     const pct = w.finished ? Math.round((w.done / w.finished) * 100) : 0;
@@ -721,16 +722,16 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const end = (() => { const m = Math.round(7 * 60 + h * 60 + 30); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; })();
     const from = d && d.from ? d.from.slice(11, 16) : "07:00", to = d && d.to ? d.to.slice(11, 16) : h ? end : "16:30", lunch = d && d.from ? d.lunch : 30;
     const body = el(`<div class="form"><div class="two"><label>Clock in<input id="in" type="time" value="${from}"></label><label>Clock out<input id="out" type="time" value="${to}"></label></div>
-      <label>Lunch (minutes)<input id="lunch" type="number" value="${lunch}" min="0" max="120"></label><label>Why?<textarea id="why" rows="2" placeholder="${byOffice ? "e.g. checked against the job notes" : "e.g. forgot to clock off"}"></textarea></label>
+      <label>Lunch (minutes)<input id="lunch" type="number" value="${lunch}" min="0" max="120"></label><label style="display:flex;gap:10px;align-items:center"><input id="wtl" type="checkbox" style="width:auto"> Worked through lunch (no lunch taken off)</label><label>Why?<textarea id="why" rows="2" placeholder="${byOffice ? "e.g. checked against the job notes" : "e.g. forgot to clock off"}"></textarea></label>
       <button type="button" class="btn primary" id="send">${byOffice ? "Save change" : "Send fix to the office"}</button>${byOffice ? `<p class="mute xs" style="margin:0">${esc(p.name.split(" ")[0])} gets a text saying what changed.</p>` : ""}</div>`);
     const close = sheet(byOffice ? `Edit ${p.name.split(" ")[0]} · ${DAYS[i]}` : "Fix " + DAYS[i], body);
     body.querySelector("#send").onclick = () => {
       const [a, b] = ["in", "out"].map((id) => body.querySelector("#" + id).value.split(":").map(Number));
-      const lunch = Number(body.querySelector("#lunch").value || 0), why = body.querySelector("#why").value.trim();
+      const wtl = body.querySelector("#wtl").checked, lunch = wtl ? 0 : Number(body.querySelector("#lunch").value || 0), why = body.querySelector("#why").value.trim();
       const hours = Math.round(((b[0] * 60 + b[1] - (a[0] * 60 + a[1]) - lunch) / 60) * 100) / 100;
       if (!(hours > 0)) return toast("Clock out must be after clock in.");
       if (why.length < 3) return toast(byOffice ? "Say why, so they know." : "Say why, so the office knows.");
-      if (API.live) { act(`/api/days/${p.id}/fix`, { day: DAYS_ISO[i], from: body.querySelector("#in").value, to: body.querySelector("#out").value, lunchMinutes: lunch, reason: why }, byOffice ? "Changed — paid as edited" : "Fix sent to the office").then((ok) => ok && close()); return; }
+      if (API.live) { act(`/api/days/${p.id}/fix`, { day: DAYS_ISO[i], from: body.querySelector("#in").value, to: body.querySelector("#out").value, lunchMinutes: lunch, workedThroughLunch: wtl, reason: why }, byOffice ? "Changed — paid as edited" : "Fix sent to the office").then((ok) => ok && close()); return; }
       S.fixes = S.fixes.filter((x) => !(x.who === p.id && x.day === i));
       S.fixes.push({ who: p.id, day: i, was: p.hours[i], hours, why, state: byOffice ? "approved" : "with office", reply: byOffice ? "Changed by the office" : undefined }); save(); close(); toast(byOffice ? "Changed — paid as edited" : "Fix sent to the office"); render();
     };
@@ -883,7 +884,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
       ${q ? `<div class="kpi"><div class="tile"><span class="k">${esc(q.quarter)} · tax withheld (PAYG)</span><b class="stat num">${money(q.payg)}</b><span class="delta">estimate — Xero has the real figure</span></div><div class="tile"><span class="k">${esc(q.quarter)} · super owing</span><b class="stat num">${money(q.super)}</b><span class="delta">paid to the funds each quarter</span></div><div class="tile"><span class="k">${esc(q.quarter)} · total to hold</span><b class="stat num">${money(q.total)}</b></div><div class="tile"><span class="k">Not set aside yet</span><b class="stat num">${money(q.notSetAside)}</b><span class="delta">${q.notSetAside ? "move this to the tax account" : "all set aside ✓"}</span></div></div>` : '<p class="note">Nothing yet — Tax Holding fills in once a pay run is approved.</p>'}
       <section class="card"><h2>After Each Pay Run</h2><div class="scroll"><table class="table" style="margin-top:8px"><thead><tr><th>Pay day</th><th class="r">Tax withheld</th><th class="r">Super owing</th><th class="r">Set aside</th><th>Status</th></tr></thead><tbody>${t.runs.map((r) => `<tr><td><b>${fmtDay(r.payDay)}</b></td><td class="r num">${money(r.payg)}</td><td class="r num">${money(r.super)}</td><td class="r num"><b>${money(r.total)}</b></td><td>${r.setAside ? '<span class="pill good">Set aside ✓</span>' : `<button type="button" class="act" data-aside="${r.runId}">Mark set aside</button>`}</td></tr>`).join("") || '<tr><td colspan="5" class="mute">No approved pay runs yet.</td></tr>'}</tbody></table></div>
-      <p class="mute xs" style="margin:10px 0 0">Tax withheld is an estimate from the prototype's tax table; the payslip tax comes from Xero. Super = 12% on wages + the super already inside bonuses.</p></section></div>`);
+      <p class="mute xs" style="margin:10px 0 0">Tax withheld is an estimate from the prototype's tax table; the payslip tax comes from Xero. Super = 12% on ordinary time (ordinary hours, allowances, leave — not overtime) + the super already inside bonuses.</p></section></div>`);
     v.querySelectorAll("[data-aside]").forEach((b) => (b.onclick = () => { if (API.live) return act(`/api/tax-holding/${b.dataset.aside}/set-aside`, {}, "Marked as set aside"); toast("Marked as set aside"); }));
     return [v];
   }
@@ -997,7 +998,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     return `<div class="scroll"><table class="table"><thead><tr><th>Day</th><th>Start</th><th class="r">Lunch</th><th>Finish</th><th class="r">Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function askQuestion(p, i) {
-    const body = el(`<div class="form"><p class="mute">${esc(p.name.split(" ")[0])} gets a text and answers in the app. Please answer before 9 am.</p><label>Your question about ${DAYS[i]}<textarea id="qtext" rows="3" placeholder="e.g. You finished at 4:41 pm — was that the Epsom job running over?"></textarea></label><button type="button" class="btn primary" id="go">${I.mail} Send question</button></div>`);
+    const body = el(`<div class="form"><p class="mute">${esc(p.name.split(" ")[0])} gets a text and answers in the app. Please answer before 8:30 am.</p><label>Your question about ${DAYS[i]}<textarea id="qtext" rows="3" placeholder="e.g. You finished at 4:41 pm — was that the Epsom job running over?"></textarea></label><button type="button" class="btn primary" id="go">${I.mail} Send question</button></div>`);
     const close = sheet(`Question for ${p.name.split(" ")[0]} · ${DAYS[i]}`, body);
     body.querySelector("#go").onclick = () => { const question = body.querySelector("#qtext").value.trim(); if (question.length < 3) return toast("Write the question first."); if (API.live) return act(`/api/questions/${p.id}`, { day: DAYS_ISO[i], question }, "Text sent: please answer before 9 am").then((ok) => ok && close()); S.questions.push({ who: p.id, day: i, question, state: "open" }); save(); close(); toast("Text sent: please answer before 9 am"); render(); };
   }
@@ -1034,7 +1035,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
       <section class="card"><h2>Trade Targets</h2><p class="mute">The profit after bonus each trade needs for a full bonus. The floor is 10 points under it — at or under the floor the bonus is $0. Scorecards use the same target.</p>
         <div class="form" style="margin-top:12px"><div class="targets">${TRADES.map((k) => `<label>${k} (%)<input type="number" inputmode="decimal" data-trade="${k}" value="${t[k] ?? ""}" min="1" max="99" step="0.5"><span class="mute xs" data-floor="${k}">Floor ${t[k] != null ? r2(t[k] - 10) + "%" : "—"}</span></label>`).join("")}</div>
         <div class="actions" style="margin:0;align-items:center"><button type="button" class="btn primary" id="saveT">${I.check} Save targets</button><span class="mute xs">Every change is logged with who and when.</span></div></div></section>
-      <section class="card"><h2>Sign-Off Times</h2><div class="lines" style="margin-top:6px"><div class="l"><span>Opens</span><b>${WEEK.opens[0].toUpperCase() + WEEK.opens.slice(1)}</b></div><div class="l"><span>Closes</span><b>${WEEK.closes}</b></div><div class="l"><span>Questions answered by</span><b>Thu 9:00 am</b></div><div class="l"><span>Pay day</span><b>Thursday</b></div></div></section></div>`);
+      <section class="card"><h2>Sign-Off Times</h2><div class="lines" style="margin-top:6px"><div class="l"><span>Opens</span><b>${WEEK.opens[0].toUpperCase() + WEEK.opens.slice(1)}</b></div><div class="l"><span>Closes</span><b>${WEEK.closes}</b></div><div class="l"><span>Questions answered by</span><b>Thu 8:30 am</b></div><div class="l"><span>Pay day</span><b>Thursday</b></div></div></section></div>`);
     v.querySelectorAll("[data-trade]").forEach((i) => (i.oninput = () => { const n = Number(i.value); v.querySelector(`[data-floor="${i.dataset.trade}"]`).textContent = n > 0 ? `Floor ${r2(n - 10)}%` : "Floor —"; }));
     v.querySelector("#saveT").onclick = () => {
       const targets = {}; for (const i of v.querySelectorAll("[data-trade]")) { const n = Number(i.value); if (!(n > 0 && n < 100)) return toast(`${i.dataset.trade}: pick a target between 1 and 99%`); targets[i.dataset.trade] = n; }
@@ -1075,7 +1076,7 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
     flags.forEach((c) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(c.personId)} · ${esc(c.ref)}</b><span class="mute">"${esc(c.reason)}"</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Reply</button></div></div>`); row.querySelector("[data-a]").onclick = () => ask("Reply to flag", "Checked — it's right as shown", (reply) => act(`/api/challenges/${c.id}/decide`, { reply }, "Reply sent")); secs[1].appendChild(row); });
     rcs.forEach((r) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(r.personId)} · ${esc(r.shop)} · ${money(r.total)}</b><span class="mute">Job ${esc(r.jobNumber || "—")} · reimburse</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve for Thursday</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/receipts/${r.id}/decide`, { approve: true }, "Approved — paid back Thursday"); row.querySelector("[data-d]").onclick = () => ask("Decline receipt", "Not a work receipt", (reason) => act(`/api/receipts/${r.id}/decide`, { approve: false, reason }, "Declined")); secs[2].appendChild(row); });
     rec.forEach((j) => { const row = el(`<div class="row sub"><div class="meta"><b>Job ${esc(j.number)} · ${esc(j.trade)}</b><span class="mute">${esc(j.recallReason || "Recall open")} · bonus frozen · ${j.bonus.earners.map(name).join(", ")}</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Fixed — release bonus</button></div></div>`); row.querySelector("[data-a]").onclick = () => { const body = el(`<div class="form"><p class="mute">The fix's cost goes on the job and the profit check runs again, so the bonus may shrink or go to $0.</p><label>Cost of the fix (time, parts, drive back)<input id="c" type="number" step="0.01" min="0" value="0"></label><label>Note<input id="n" placeholder="e.g. replaced the smoke alarm"></label><button type="button" class="btn primary" id="go">Release bonus</button></div>`); const close = sheet("Release Recall — Job " + j.number, body); body.querySelector("#go").onclick = () => act(`/api/jobs/${j.id}/release-recall`, { extraCost: Number(body.querySelector("#c").value || 0), note: body.querySelector("#n").value }, "Released — the people on the job get a message").then((ok) => ok && close()); }; secs[4].appendChild(row); });
-    lvs.forEach((l) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(l.personId)} · ${l.from}${l.to && l.to !== l.from ? " – " + l.to : ""}</b><span class="mute">${esc(l.kind)}${l.partDay ? " · " + h1(l.hours) : ""}</span></div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/leave/${l.id}/decide`, { approve: true }, "Approved"); row.querySelector("[data-d]").onclick = () => ask("Decline leave", "Too many people off that day", (reason) => act(`/api/leave/${l.id}/decide`, { approve: false, reason }, "Declined")); secs[3].appendChild(row); });
+    lvs.forEach((l) => { const row = el(`<div class="row sub"><div class="meta"><b>${name(l.personId)} · ${l.from}${l.to && l.to !== l.from ? " – " + l.to : ""}</b><span class="mute">${esc(l.kind)}${l.partDay ? " · " + h1(l.hours) : ""}</span>${l.balanceWarning ? `<span class="xs" style="color:var(--bad)">${esc(l.balanceWarning)}</span>` : ""}</div><div class="actions" style="margin:0"><button type="button" class="btn small good" data-a>Approve</button><button type="button" class="btn small bad" data-d>Decline</button></div></div>`); row.querySelector("[data-a]").onclick = () => act(`/api/leave/${l.id}/decide`, { approve: true }, "Approved"); row.querySelector("[data-d]").onclick = () => ask("Decline leave", "Too many people off that day", (reason) => act(`/api/leave/${l.id}/decide`, { approve: false, reason }, "Declined")); secs[3].appendChild(row); });
     return [v];
   }
 

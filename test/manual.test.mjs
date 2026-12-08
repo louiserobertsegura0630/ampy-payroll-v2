@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { dayHours, weekHours, allowanceLines, mealLines, payRate } from "../server/rules/hours.js";
 import { leaveLines, leaveLedger, leaveBalance, publicHolidayLines, noticeOk, leaveAllowed } from "../server/rules/leave.js";
 import { jobBonus, withSuper, installShares, splitCents, targetFor } from "../server/rules/bonus.js";
+import { bonusBook } from "../server/rules/payrun.js";
 import { withLabour } from "../server/rules/labour.js";
 import { applySignOff } from "../server/rules/signoff.js";
 import { DEFAULTS } from "../server/settings.js";
@@ -50,9 +51,16 @@ test("#8 Customer Finance: 7% plan → 61.5%; 7% plan + membership → 59%; 1.75
   assert.equal(targetFor({ trade: "Electrical", financeFeePct: 1.75 }, S).target, 64.125);
 });
 
-test("#10 two installers; one leaves before the bonus is payable → the one who stayed gets the whole install jar", () => {
-  const r = jobBonus(job({ cost: 2000, hoursByPerson: { q: 8, l: 8 } }), { q: { rank: "qualified" }, l: { rank: "qualified", leftOn: "2026-12-20" } }, S); // payable 7 Jan
+test("#10 two installers; one leaves before the bonus is payable → the one who stayed gets the whole install jar (leaversEarn off)", () => {
+  const r = jobBonus(job({ cost: 2000, hoursByPerson: { q: 8, l: 8 } }), { q: { rank: "qualified" }, l: { rank: "qualified", leftOn: "2026-12-20" } }, { ...S, leaversEarn: false }); // payable 7 Jan
   assert.deepEqual(r.lines.filter((l) => l.kind === "install").map((l) => [l.personId, l.pot]), [["q", 500]]);
+});
+
+test("#10b Kat #7 (today's setting \"review\"): the leaver's half of the $500 install jar is HELD — not paid, not given to the one who stayed", () => {
+  const people = [{ id: "q", rank: "qualified" }, { id: "l", rank: "qualified", leftOn: "2026-12-20" }];
+  const b = bonusBook({ jobs: [job({ cost: 2000, hoursByPerson: { q: 8, l: 8 } })], people, reviews: [], memberships: [], bookings: [], settings: S });
+  assert.deepEqual(b.due.filter((l) => l.kind === "install").map((l) => [l.personId, l.pot]), [["q", 250]]);
+  assert.deepEqual(b.held.filter((h) => h.leaver).map((h) => [h.personId, h.kind, h.pay, h.payDay]), [["l", "install", 223.21, "2027-01-07"]]); // $250 ÷ 1.12
 });
 
 test("#11 done and paid 3 Dec → the wait would end 2 Jan; a recall done 10 Jan restarts it → ends 9 Feb", () => {

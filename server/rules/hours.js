@@ -5,18 +5,25 @@
 //     left running), and as the clocked length up to 45 min when it was clocked. The first 10 min is a paid smoko; the
 //     unpaid part is never under 30 min. Time off the clock past 45 min is unpaid too. Days of 5 h or less lose no lunch.
 //   · ordinary hours are 7.6 a day and 38 a week; overtime starts only after 38 h in the week. On each overtime day the
-//     first 2 h are 1.5× and the rest of that day 2×. Leave (and a public holiday not worked) counts toward the 38.
-//   · technicians: the week is worked out weekly AND with each day standing alone; the higher pays (award clause 20.1)
-//   · office: weekly; ordinary hours fall between 7 am and 7 pm, up to 10 h a day (the rest of that day is overtime)
-//   · Saturday: first 2 h 1.5×, then 2×, minimum 4 h (office 3 h). Sunday 2×, minimum 4 h. Public holiday worked 2.5×,
-//     minimum 4 h. Office Saturday mornings to 12:30 pay 1.25× for up to 5.5 h, only after a full week.
-//   · weekly allowances (technicians): tool, industry, licence, in full for any week with hours; none on the offset clause.
-//     All-purpose: each hour paid above 1× adds (weekly allowances ÷ 38) × that hour's multiplier. Apprentices: tool in
-//     full, industry and licence at their year's %.
+//     first 2 h are 1.5× and the rest of that day 2×. Leave (and a public holiday not worked) counts toward the 38 (Kat #12).
+//   · each Award has its own span of ordinary hours (settings.spans): weekday time outside it is always overtime
+//   · technicians (Electrical Award): the week is worked out weekly AND with each day standing alone; the higher pays
+//     (clause 20.1(c)). Time outside 6 am – 6 pm is overtime (clauses 13.3, 20.1(a)).
+//   · office (Clerks Award): weekly; ordinary hours fall between 7 am and 7 pm, up to 10 h a day (the rest is overtime)
+//   · techs' Saturday (Kat #9): first 2 h 1.5×, then 2×, minimum 4 h. Sunday 2×, minimum 4 h. Public holiday worked 2.5×,
+//     minimum 4 h. Weekend hours never count toward the 38 (Kat #13).
+//   · office Saturday (Clerks 21.4, 24.2): overtime — first 2 h 1.5×, then 2× — with a 3 h minimum only when the week
+//     already has 38 h. When the person's agreed hours include Saturday morning (person.saturdayMorningOrdinary), the
+//     hours from 7 am to 12:30 pm fill what's left of the 38 at 1.25×.
+//   · weekly allowances (technicians): tool, industry, licence, in full for any week with hours or paid leave; none on the
+//     offset clause. All-purpose: each hour paid above 1× adds (weekly allowances ÷ 38) × that hour's multiplier.
+//     Apprentices: tool in full, industry and licence at their year's % (adult apprentices 80% then 87%).
 //   · overtime meals: on each day's own overtime past that day's ordinary finish (weekly overtime never earns a meal) —
-//     techs past 7.6 h; office past 10 h or outside 7 am – 7 pm (their ordinary day)
-//   · apprentices are paid at least their year's % of the Grade 5 rate (when the Grade 5 rate is set)
-import { at, dayOf, hoursBetween, isWeekend, weekday, round2 } from "./dates.js";
+//     techs past 7.6 h or outside 6–6, and 2 h or more on a weekend or public holiday (Kat #15); office past 10 h or
+//     outside 7 am – 7 pm (their ordinary day)
+//   · apprentices are paid at least the Award minimum (Kat #8): their year's % of the Grade 5 rate; adult apprentices 80%
+//     of Grade 5 in year 1, then the Grade 1 rate. Rates come from settings.awardRates by the week's date.
+import { at, dayOf, hoursBetween, isWeekend, weekday, round2, thursdayFrom } from "./dates.js";
 
 /** Merge a person's timesheet rows ({ from, to }) into non-overlapping blocks, grouped by the day they start. Lunch rows stay out. */
 export function mergeDays(rows) {
@@ -55,8 +62,8 @@ export function dayHours(blocks, s, lunchRows = []) {
   return { worked: round2(worked), lunch: round2(lunch), unpaid: round2(Math.max(0, worked - paid)), paid: round2(Math.max(0, paid)), from, to };
 }
 
-/** Hours of a day's blocks that fall outside a window (office ordinary hours 7 am – 7 pm). */
-function hoursOutside(blocks, fromTime, toTime) {
+/** Hours of a day's blocks that fall outside a window (e.g. a tech's ordinary hours 6 am – 6 pm). */
+export function hoursOutside(blocks, fromTime, toTime) {
   let out = 0;
   for (const b of blocks) {
     const d = dayOf(b.from), lo = at(`${d}T${fromTime}`), hi = at(`${d}T${toTime}`), a = at(b.from), z = at(b.to);
@@ -64,6 +71,10 @@ function hoursOutside(blocks, fromTime, toTime) {
   }
   return out;
 }
+/** Hours of a day's blocks that fall inside a window (office Saturday morning 7 am – 12:30 pm). */
+const hoursInside = (blocks, fromTime, toTime) => blocks.reduce((a, b) => a + hoursBetween(b.from, b.to), 0) - hoursOutside(blocks, fromTime, toTime);
+/** The span of ordinary hours for this person's Award. */
+const spanOf = (person, s) => (person?.isOffice ? s.spans.office : s.spans.tech);
 
 const isTech = (p) => Boolean(p) && !p.isOffice && !p.isOwner && !p.isAdmin && p.employmentType !== "contractor";
 
@@ -85,8 +96,11 @@ export function weekHours({ rows, fixes = [], days, rate, settings: s, person = 
     const h = dayHours(blocks, s, lunches.filter((l) => dayOf(l.from) === day));
     const paid = fix ? round2(fix.hours) : h.paid;
     const kind = s.publicHolidays.includes(day) ? "holiday" : isWeekend(day) ? (weekday(day) === 6 ? "saturday" : "sunday") : "weekday";
-    const outside = office && kind === "weekday" && !fix ? round2(Math.min(paid, hoursOutside(blocks, "07:00", "19:00"))) : 0;
-    return { day, worked: h.worked, lunch: h.lunch, paid, kind, fixed: Boolean(fix), from: h.from, to: h.to, outside };
+    const timed = fix?.from && fix?.to ? [{ from: `${day}T${fix.from}`, to: `${day}T${fix.to}` }] : fix ? [] : blocks; // a fix with times is checked against the span too
+    const span = spanOf(person, s);
+    const outside = kind === "weekday" && paid > 0 ? round2(Math.min(paid, hoursOutside(timed, span.from, span.to))) : 0;
+    const satMorning = office && kind === "saturday" && paid > 0 ? round2(Math.min(paid, hoursInside(timed, span.from, span.saturdayTo))) : 0;
+    return { day, worked: h.worked, lunch: h.lunch, paid, kind, fixed: Boolean(fix), from: h.from, to: h.to, outside, satMorning };
   });
   const weekdays = out.filter((d) => d.kind === "weekday");
 
@@ -95,16 +109,16 @@ export function weekHours({ rows, fixes = [], days, rate, settings: s, person = 
   for (const d of out) {
     if (s.leaveCountsTowardWeek) cum += Number(leaveByDay[d.day] || 0);
     if (d.kind !== "weekday") continue;
-    const dailyExcess = office ? d.outside + Math.max(0, d.paid - d.outside - 10) : 0; // office: outside 7–7 or past 10 h
+    const dailyExcess = office ? d.outside + Math.max(0, d.paid - d.outside - s.officeMaxOrdinaryDay) : d.outside; // outside the span; office also past 10 h
     const normal = d.paid - dailyExcess;
     const ord = Math.max(0, Math.min(normal, s.ordinaryWeeklyHours - cum)); cum += normal;
     const t = tiers(normal - ord + dailyExcess, s);
     weekly.ordinary += ord; weekly.ot1 += t.ot1; weekly.ot2 += t.ot2;
     d.weeklyOt = round2(normal - ord + dailyExcess); d.officeOt = round2(dailyExcess);
   }
-  // daily: each weekday stands alone — hours past 7.6 that day are overtime
+  // daily: each weekday stands alone — hours past 7.6 that day, or outside the span, are overtime
   const daily = { ordinary: 0, ot1: 0, ot2: 0 };
-  for (const d of weekdays) { const ord = Math.min(d.paid, s.ordinaryDailyHours), t = tiers(d.paid - ord, s); daily.ordinary += ord; daily.ot1 += t.ot1; daily.ot2 += t.ot2; d.dailyOt = round2(d.paid - ord); }
+  for (const d of weekdays) { const ord = Math.min(d.paid - d.outside, s.ordinaryDailyHours), t = tiers(d.paid - ord, s); daily.ordinary += ord; daily.ot1 += t.ot1; daily.ot2 += t.ot2; d.dailyOt = round2(d.paid - ord); }
   for (const b of [weekly, daily]) for (const k of Object.keys(b)) b[k] = round2(b[k]);
 
   const r = Number(rate || 0);
@@ -113,14 +127,17 @@ export function weekHours({ rows, fixes = [], days, rate, settings: s, person = 
   const main = method === "daily" ? daily : weekly;
 
   // weekends and public holidays, with their minimum hours
-  const fullWeek = cum >= s.ordinaryWeeklyHours;
+  const fullWeek = cum >= s.ordinaryWeeklyHours; // the week's weekday hours + leave reached 38
   const wk = { saturday1: 0, saturday2: 0, sunday: 0, holiday: 0, officeSaturday: 0 };
   for (const d of out) {
     if (!(d.paid > 0) || d.kind === "weekday") continue;
-    if (d.kind === "saturday") {
-      const osm = s.officeSaturdayMorning;
-      if (office && fullWeek && d.to && d.to.slice(11, 16) <= osm.until) { const a = Math.min(d.paid, osm.maxHours); wk.officeSaturday += a; const rest = d.paid - a; wk.saturday1 += Math.min(rest, s.saturday.firstHours); wk.saturday2 += Math.max(0, rest - s.saturday.firstHours); d.paidAs = d.paid; continue; }
-      const h = Math.max(d.paid, office ? s.saturday.officeMinHours : s.saturday.minHours);
+    if (d.kind === "saturday" && office) { // Clerks: ordinary only for agreed Saturday mornings, while under 38; the rest is overtime
+      const ord = person?.saturdayMorningOrdinary && !fullWeek ? Math.min(d.satMorning, s.ordinaryWeeklyHours - cum) : 0;
+      const ot = d.paid - ord, otPaid = fullWeek ? Math.max(ot, s.saturday.officeMinHours) : ot;
+      wk.officeSaturday += ord; wk.saturday1 += Math.min(otPaid, s.saturday.firstHours); wk.saturday2 += Math.max(0, otPaid - s.saturday.firstHours);
+      d.paidAs = round2(ord + otPaid); d.saturdayOrdinary = round2(ord);
+    } else if (d.kind === "saturday") {
+      const h = Math.max(d.paid, s.saturday.minHours);
       wk.saturday1 += Math.min(h, s.saturday.firstHours); wk.saturday2 += Math.max(0, h - s.saturday.firstHours); d.paidAs = round2(h);
     } else if (d.kind === "sunday") { const h = Math.max(d.paid, s.sunday.minHours); wk.sunday += h; d.paidAs = round2(h); }
     else { const h = Math.max(d.paid, s.publicHolidayMinHours); wk.holiday += h; d.paidAs = round2(h); }
@@ -142,46 +159,83 @@ export const bucketMults = (s) => ({ ordinary: 1, ot1: s.otFirstMult, ot2: s.otA
 /** Apprentice year (1–4) from the hub Rank, or null. */
 export const apprenticeYear = (p) => { const m = /^apprentice([1-4])$/.exec(p?.rank || ""); return m ? Number(m[1]) : null; };
 
-/** The apprentice's year % (standard or finished Year 12), or null when not an apprentice. */
+/** The apprentice's year % of the Grade 5 rate (standard or finished Year 12), or null when not an apprentice. */
 export function apprenticePct(p, s) {
   const y = apprenticeYear(p); if (!y) return null;
+  if (p.apprenticeType === "adult") return y === 1 ? s.adultApprentice.year1PctOfGrade5 : null; // years 2–4: the Grade 1 rate
   const table = p.apprenticeType === "year12" ? s.apprenticePct.year12 : s.apprenticePct.standard;
   return table[y - 1];
 }
-
-/**
- * The rate to pay: the Xero rate, but never under an apprentice's minimum (when the Grade 5 rate is set).
- * → { rate, xeroRate, minimum, below, note }
- */
-export function payRate(person, s) {
-  const xeroRate = Number(person?.rate || 0), y = apprenticeYear(person);
-  if (!y || !(s.grade5Rate > 0)) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: null };
-  const minimum = person.apprenticeType === "adult" ? (s.adultApprenticeRate ?? null) : round2(s.grade5Rate * apprenticePct(person, s) / 100);
-  if (minimum == null) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: "Adult apprentice rate not set" };
-  const below = xeroRate < minimum;
-  const rate = below && s.apprenticeBelowMinimum === "top-up" ? minimum : xeroRate;
-  return { rate, xeroRate, minimum, below, note: below ? `Xero rate $${xeroRate.toFixed(2)} is under the Year ${y} minimum $${minimum.toFixed(2)}${rate === minimum ? " — paid the minimum" : ""}` : null };
+/** The % of the industry and licence allowances an apprentice gets (tool is always in full), or null when not an apprentice. */
+export function apprenticeAllowancePct(p, s) {
+  const y = apprenticeYear(p); if (!y) return null;
+  return p.apprenticeType === "adult" ? s.adultApprentice.allowancePct[y - 1] : apprenticePct(p, s);
 }
 
-/** Weekly award allowances (technicians) + the all-purpose top-up on hours paid above 1×. → lines [{ kind, name, amount }] */
-export function allowanceLines({ person, wages, settings: s }) {
-  if (!isTech(person) || person.offsetClause || !(wages.hours > 0)) return [];
-  const pct = apprenticePct(person, s);
+/** The Award rates for a pay week: the latest awardRates line whose first full pay week (Thursday on or after `from`) has started. */
+export function awardRatesFor(s, weekStart = null) {
+  const list = (s.awardRates || []).filter((r) => !weekStart || thursdayFrom(r.from) <= weekStart).sort((a, b) => a.from.localeCompare(b.from));
+  const r = list[list.length - 1] ?? {};
+  return { from: r.from ?? null, grade5: s.grade5Rate > 0 ? s.grade5Rate : r.grade5 ?? null, grade1: s.grade1Rate > 0 ? s.grade1Rate : r.grade1 ?? null, allowances: { ...s.allowances, ...(r.allowances || {}) } };
+}
+
+/** An apprentice's Award minimum hourly rate for that week, or null (not an apprentice, or no rate set). */
+export function apprenticeMinimum(person, s, weekStart = null) {
+  const y = apprenticeYear(person); if (!y) return null;
+  const r = awardRatesFor(s, weekStart);
+  if (person.apprenticeType === "adult" && y > 1) return r.grade1 > 0 ? round2(r.grade1) : null;
+  return r.grade5 > 0 ? round2(r.grade5 * apprenticePct(person, s) / 100) : null;
+}
+
+/**
+ * The rate to pay: the Xero rate, but never under an apprentice's Award minimum for that week.
+ * → { rate, xeroRate, minimum, below, note }
+ */
+export function payRate(person, s, weekStart = null) {
+  const xeroRate = Number(person?.rate || 0), y = apprenticeYear(person);
+  if (!y) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: null };
+  const minimum = apprenticeMinimum(person, s, weekStart);
+  if (minimum == null) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: "Award rate not set for this week — minimum not checked" };
+  const below = xeroRate < minimum;
+  const rate = below && s.apprenticeBelowMinimum === "top-up" ? minimum : xeroRate;
+  return { rate, xeroRate, minimum, below, note: below ? `Xero rate $${xeroRate.toFixed(2)} is under the Award minimum $${minimum.toFixed(2)} (Year ${y}${person.apprenticeType === "adult" ? " adult" : ""} apprentice)${rate === minimum ? " — paid the minimum; fix the rate in Xero" : ""}` : null };
+}
+
+/** Is super paid on this allowance (Kat #11)? Unknown names: yes. */
+const superOnAllowance = (name, s) => s.superOn?.allowances?.[name] ?? true;
+
+/**
+ * Weekly award allowances (technicians) + the all-purpose top-up on hours paid above 1×. Paid for any week with hours or
+ * paid leave (the all-purpose rate is used for leave too). Each line says how much of it super is paid on (`superable`).
+ * → lines [{ kind, name, amount, superable }]
+ */
+export function allowanceLines({ person, wages, settings: s, weekStart = null, paidLeaveHours = 0 }) {
+  if (!isTech(person) || person.offsetClause || !(wages.hours > 0 || paidLeaveHours > 0)) return [];
+  const pct = apprenticeAllowancePct(person, s), rates = awardRatesFor(s, weekStart);
   const scale = (amt, name) => (pct != null && name !== "tool" ? round2(amt * pct / 100) : round2(amt));
-  const lines = Object.entries(s.allowances).map(([name, amt]) => ({ kind: "allowance", name, amount: scale(amt, name) }));
-  const weekly = lines.reduce((a, l) => a + l.amount, 0), mults = bucketMults(s);
-  const topUp = Object.entries(wages.buckets).reduce((a, [k, h]) => a + (mults[k] > 1 ? h * (weekly / s.ordinaryWeeklyHours) * mults[k] : 0), 0);
-  if (topUp > 0) lines.push({ kind: "allowance", name: "all-purpose", amount: round2(topUp) });
+  const lines = Object.entries(rates.allowances).map(([name, amt]) => { const amount = scale(amt, name); return { kind: "allowance", name, amount, superable: superOnAllowance(name, s) ? amount : 0 }; });
+  const weekly = lines.reduce((a, l) => a + l.amount, 0), weeklySuper = lines.reduce((a, l) => a + l.superable, 0), mults = bucketMults(s);
+  let topUp = 0, topUpSuper = 0;
+  for (const [k, h] of Object.entries(wages.buckets)) {
+    if (!(mults[k] > 1)) continue;
+    topUp += h * (weekly / s.ordinaryWeeklyHours) * mults[k];
+    if (s.superOn?.[k]) topUpSuper += h * (weeklySuper / s.ordinaryWeeklyHours) * mults[k]; // the top-up on overtime hours is overtime too — no super
+  }
+  if (topUp > 0) lines.push({ kind: "allowance", name: "all-purpose", amount: round2(topUp), superable: round2(topUpSuper) });
   return lines;
 }
 
-/** Overtime meals on each weekday's own overtime (techs past 7.6 h; office past 10 h or outside 7–7). waived = "told the day before". */
+/**
+ * Overtime meals on each day's own overtime: techs past 7.6 h or outside 6–6 on a weekday, and 2 h or more worked on a
+ * weekend or public holiday (Kat #15, Electrical 18.5(a)); office past 10 h or outside 7–7 (Clerks 19.5).
+ * waived = told in time (techs: the day before; office: 24 hours before) → no meal.
+ */
 export function mealLines({ person, wages, waived = [], settings: s }) {
   if (person?.isOwner || person?.employmentType === "contractor") return [];
   const office = Boolean(person?.isOffice), out = [];
-  for (const d of wages.days.filter((x) => x.kind === "weekday")) {
-    const ot = office ? Number(d.officeOt || 0) : round2(Math.max(0, d.paid - s.ordinaryDailyHours));
-    if (waived.includes(d.day)) { if (ot > 0) out.push({ kind: "meal", day: d.day, amount: 0, note: "Told the day before — no meal" }); continue; }
+  for (const d of wages.days.filter((x) => x.kind === "weekday" || (!office && s.meals.tech.weekends && x.paid > 0))) {
+    const ot = d.kind !== "weekday" ? Number(d.paid || 0) : office ? Number(d.officeOt || 0) : round2(d.dailyOt ?? Math.max(0, d.paid - s.ordinaryDailyHours));
+    if (waived.includes(d.day)) { if (ot > 0) out.push({ kind: "meal", day: d.day, amount: 0, note: office ? "Told 24 hours before — no meal" : "Told the day before — no meal" }); continue; }
     if (office) {
       if (ot > s.meals.office.overHours) out.push({ kind: "meal", day: d.day, amount: s.meals.office.amount, overtime: ot });
       if (ot > s.meals.office.secondOverHours) out.push({ kind: "meal", day: d.day, amount: s.meals.office.secondAmount, overtime: ot, second: true });

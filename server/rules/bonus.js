@@ -7,7 +7,9 @@
 //     flagged) if the margin before bonus is at or under the floor; in between, share = (margin before − floor) ÷
 //     (10 + bonus % of the price). Sale and install jars are cut the same. `margin` = the margin after the bonus paid.
 //   · a bonus INCLUDES super (pay = jar ÷ 1.12)
-//   · never earns: the owner, contractors, and anyone from their leaving date (their share goes to the others)
+//   · never earns: the owner and contractors. Someone who left (Kat #7): leaversEarn "review" = their bonuses from the
+//     leaving date are held for review (not paid, not dropped); false = nothing from the leaving date (their share goes to
+//     the others); true = they earn as normal
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
 //   · a recall freezes the bonus while it is open; its cost goes on the job; when it is done the 30-day wait starts again
@@ -15,15 +17,17 @@ import { addDays, payWeekOf, round2, thursdayFrom } from "./dates.js";
 
 const round4 = (n) => Math.round(Number((n * 10000).toFixed(6))) / 10000;
 
-/** Split a jar into pay + super. Contractors: no super, the whole jar is pay. */
+/** Split a jar into pay + super. Contractors: no super unless Kat ticked "super applies" on them (Kat #3). */
 export const withSuper = (pot, s, person = null) => {
-  if (person?.employmentType === "contractor") return { pot: round2(pot), pay: round2(pot), superAmount: 0 };
+  if (person?.employmentType === "contractor" && !person.superApplies) return { pot: round2(pot), pay: round2(pot), superAmount: 0 };
   const pay = round2(pot / (1 + s.superRatePct / 100)); return { pot: round2(pot), pay, superAmount: round2(pot - pay) };
 };
 export const isOwner = (p) => Boolean(p?.isOwner);
 export const isContractor = (p) => p?.employmentType === "contractor";
 /** Has this person left by that day (and leavers don't earn)? */
 export const leftBy = (p, day, s) => Boolean(p?.leftOn) && !s?.leaversEarn && (!day || p.leftOn <= day);
+/** Kat #7: has this person left by that day, with leavers' bonuses held for review? */
+export const leaverHeld = (p, day, s) => Boolean(p?.leftOn) && s?.leaversEarn === "review" && (!day || p.leftOn <= day);
 /** Can this person earn a bonus at all (on that day)? Never the owner, a contractor, a no-commission person, or a leaver. */
 export const canEarn = (p, s = null, day = null) => Boolean(p) && !isOwner(p) && !p.noCommission && !isContractor(p) && !leftBy(p, day, s);
 /** Why someone can't earn, for the Missed folder. */
@@ -163,7 +167,7 @@ export function jobBonus(job, people, s, extraCost = 0) {
 export function reviewLines(review, s, people = {}) {
   if (review.stars < 5 || review.state !== "approved") return [];
   if (review.date && s.reviewsFrom && review.date < s.reviewsFrom) return [];
-  const out = [], ok = (id) => canEarn(people[id] ?? { id });
+  const out = [], ok = (id) => canEarn(people[id] ?? { id }, s);
   const jobOk = review.jobSubtotal == null || (Number(review.jobSubtotal) >= s.reviewMinJob && review.jobPaid !== false);
   if (review.leadTechId && ok(review.leadTechId) && (jobOk || review.techNamed)) out.push({ personId: review.leadTechId, kind: "review", ...withSuper(s.reviewAmount, s, people[review.leadTechId]), reviewId: review.id });
   const officeId = review.officeId ?? (review.officePraised ? review.bookedById : null);
@@ -174,7 +178,7 @@ export function reviewLines(review, s, people = {}) {
 export const reviewMissed = (review, s) => (review.stars >= 5 && review.state === "approved" && review.jobSubtotal != null && Number(review.jobSubtotal) < s.reviewMinJob && !review.techNamed ? { personId: review.leadTechId, kind: "review", wouldBe: 0, reason: `Job under $${s.reviewMinJob} — no review bonus` } : null);
 /** The pay day of a review: the Thursday after the week it was left. */
 export const reviewPayDay = (review) => review.payDay ?? (review.date ? payWeekOf(review.date).payDay : null);
-export const membershipLine = (payment, s, people = {}) => (canEarn(people[payment.soldById] ?? { id: payment.soldById }) ? { personId: payment.soldById, kind: "membership", ...withSuper(payment.amount * s.membershipPct / 100, s, people[payment.soldById]), membershipId: payment.id } : null);
+export const membershipLine = (payment, s, people = {}) => (canEarn(people[payment.soldById] ?? { id: payment.soldById }, s) ? { personId: payment.soldById, kind: "membership", ...withSuper(payment.amount * s.membershipPct / 100, s, people[payment.soldById]), membershipId: payment.id } : null);
 
 /** Does this booking earn the CSR bonus? A new job of any kind — sales, service, maintenance — but never an install or a "(Free)" job type. */
 export const isBookableJob = (jobType = "") => !/free/i.test(jobType) && !/install/i.test(jobType);
@@ -185,7 +189,7 @@ export function bookingLines(bookings, s, people = {}) {
   const seen = new Set(), out = [];
   for (const b of bookings) {
     if (!b.techArrived || !isBookableJob(b.jobType) || seen.has(String(b.jobNumber))) continue;
-    if (!canEarn(people[b.bookedById] ?? { id: b.bookedById })) continue;
+    if (!canEarn(people[b.bookedById] ?? { id: b.bookedById }, s)) continue;
     seen.add(String(b.jobNumber));
     out.push({ personId: b.bookedById, kind: "booking", ...withSuper(s.bookingAmount, s, people[b.bookedById]), jobNumber: b.jobNumber, bookingId: b.id });
   }

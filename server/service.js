@@ -3,7 +3,7 @@
 import { payWeekOf, addDays, thursdayFrom, dayOf, round2 } from "./rules/dates.js";
 import { bonusBook, personWeek, lockLines, changedAfterPayment, xeroRows, xeroCsv, weekDaysOf, BONUS_KINDS } from "./rules/payrun.js";
 import { signOffState } from "./rules/signoff.js";
-import { leaveAllowed, leaveBalance, getsLeave, noticeOk } from "./rules/leave.js";
+import { leaveAllowed, leaveBalance, getsLeave, noticeOk, shutdownRequests, leaveDays } from "./rules/leave.js";
 import { jobBonus, withSuper } from "./rules/bonus.js";
 import { closeOpenDays, shortDays, stillClockedIn } from "./rules/clockout.js";
 import { unpaidLunchMinutes } from "./rules/hours.js";
@@ -48,6 +48,14 @@ export class Payroll {
     return { signOff, signState: signOffState(signOff, week, this.now(), this.s, { clockOff: this.clockOffFor(personId, week), casual: p.employmentType === "casual" }) };
   }
 
+  /** A person's leave requests + their Christmas shutdown days as annual leave (Kat #4) — so the days come off the balance. */
+  leaveFor(personId) {
+    const st = this.store, person = this.person(personId), real = st.find("leave", (l) => l.personId === personId);
+    const workedDays = [...new Set(st.find("timesheets", (t) => t.personId === personId && t.kind !== "lunch").map((t) => dayOf(t.from)))];
+    const takenDays = real.filter((r) => r.state === "approved").flatMap((r) => leaveDays(r, this.s).map((d) => d.day));
+    return [...real, ...shutdownRequests({ person, workedDays, takenDays, settings: this.s })];
+  }
+
   /** One person's week as My Pay shows it. */
   myWeek(personId, payDay = this.runPayDay()) {
     const p = this.person(personId), week = this.weekFor(payDay), days = weekDaysOf(week), st = this.store;
@@ -58,7 +66,7 @@ export class Payroll {
       person: p, week, settings: this.s, book: this.book(), paidRefs: this.paidRefs(), signOff, signState,
       timesheets: closed.rows.filter((t) => t.to && days.includes(dayOf(t.from))),
       fixes: st.find("hourFixes", (f) => f.personId === personId && f.state === "approved" && f.kind === "fix"),
-      leave: st.find("leave", (l) => l.personId === personId), certs: this.certsFor(personId),
+      leave: this.leaveFor(personId), certs: this.certsFor(personId),
       receipts: st.all("receipts"), adjustments: st.find("changes", (c) => c.state === "adjust"), extras: st.find("changes", (c) => c.state === "extra"),
       waivedMeals: st.find("hourFixes", (f) => f.personId === personId && f.kind === "meal-waived").map((f) => f.day),
     });
@@ -89,14 +97,16 @@ export class Payroll {
 
   // ---- hours: accept a day, fix a day, office decides
   acceptDay(user, personId, day) { this.mustBeSelfOrOffice(user, personId); this.dayOverCheck(personId, day); this.lockCheck(day); return this.store.insert("hourFixes", { personId, day, kind: "accept", state: "accepted" }, user.id); }
-  fixDay(user, personId, { day, from, to, lunchMinutes = 0, reason }) {
+  /** workedThroughLunch (Kat #14): no lunch is taken off; the Pay Run flags the day for the Award meal-break penalty. */
+  fixDay(user, personId, { day, from, to, lunchMinutes = 0, workedThroughLunch = false, reason }) {
     this.mustBeSelfOrOffice(user, personId); this.dayOverCheck(personId, day); this.lockCheck(day);
     if (!reason || reason.trim().length < 3) throw err(400, "Say why, so the office knows");
     const worked = hoursBetween(`${day}T${from}`, `${day}T${to}`); // the lunch rule: a lunch counts up to 45 min, 10 min paid, never under 30 unpaid
-    const hours = round2(worked - (Number(lunchMinutes) > 0 ? unpaidLunchMinutes(Number(lunchMinutes), this.s) : worked > this.s.lunchAfterHours ? unpaidLunchMinutes(this.s.lunchMinutes, this.s) : 0) / 60);
+    const unpaid = workedThroughLunch ? 0 : Number(lunchMinutes) > 0 ? unpaidLunchMinutes(Number(lunchMinutes), this.s) : worked > this.s.lunchAfterHours ? unpaidLunchMinutes(this.s.lunchMinutes, this.s) : 0;
+    const hours = round2(worked - unpaid / 60);
     if (!(hours > 0)) throw err(400, "Clock out must be after clock in");
     const byOffice = user.isAdmin && user.id !== personId;
-    return this.store.insert("hourFixes", { personId, day, kind: "fix", from, to, lunchMinutes, hours, reason, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null }, user.id);
+    return this.store.insert("hourFixes", { personId, day, kind: "fix", from, to, lunchMinutes: workedThroughLunch ? 0 : lunchMinutes, workedThroughLunch: Boolean(workedThroughLunch), hours, reason, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null }, user.id);
   }
   decideFix(user, fixId, { approve, reply }) {
     this.mustBeOffice(user); const f = this.store.get("hourFixes", fixId); if (!f || f.state !== "with office") throw err(400, "Nothing to decide");
@@ -120,7 +130,7 @@ export class Payroll {
     if (w.stillClockedIn) throw err(409, "You're still clocked in. Please clock out in ServiceTitan.");
     if (w.signState === "not-needed") throw err(409, "Casuals don't sign off — your hours pay as they are");
     if (!["open"].includes(w.signState)) throw err(409, w.signState === "not-yet" ? "Sign-off opens Wednesday when you clock off (or at 5 pm)" : w.signState === "not-answered" ? "Sign-off closed for this week" : "Already answered");
-    if (w.certMissing.length) throw err(409, `Upload your sick certificate for ${w.certMissing.map((c) => c.day).join(", ")} first (or the owner can accept without one)`);
+    if (this.s.sickCertBlockRollsBonuses && w.certMissing.length) throw err(409, `Upload your sick certificate for ${w.certMissing.map((c) => c.day).join(", ")} first (or the owner can accept without one)`);
     if (accept && w.dayStates.some((d) => d.state === "waiting" && w.wages.days.find((x) => x.day === d.day)?.paid > 0)) throw err(409, "Accept or fix every day first");
     if (!accept && (!challengedRefs.length || reason.trim().length < 5)) throw err(400, "Pick the line and say why");
     const row = this.store.insert("signOffs", { personId, payDay: week.payDay, state: accept ? "accepted" : "challenged", challengedRefs, reason, at: this.now(), snapshot: { total: w.total, hours: w.wages.hours } }, user.id);
@@ -146,7 +156,15 @@ export class Payroll {
     if (req.kind !== "sick" && req.kind !== "carers" && req.from < dayOf(this.now())) throw err(400, "Only sick / carer's leave can start in the past");
     const byOffice = user.isAdmin && user.id !== personId;
     if (!byOffice) { const n = noticeOk(req, dayOf(this.now()), this.s); if (!n.ok) throw err(400, n.reason); }
-    return this.store.insert("leave", { personId, ...req, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null }, user.id);
+    const balanceWarning = this.balanceWarning(personId, req); // Kat #10: a warning, never a block
+    return this.store.insert("leave", { personId, ...req, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null, ...(balanceWarning ? { balanceWarning } : {}) }, user.id);
+  }
+  /** "You have X h of annual leave, this asks for Y h" — or null when there's enough (or no balance to check). */
+  balanceWarning(personId, req) {
+    const bucket = req.kind === "annual" ? "annual" : ["sick", "carers"].includes(req.kind) ? "sick" : null; if (!bucket) return null;
+    const bal = leaveBalance({ person: this.person(personId), requests: this.leaveFor(personId), today: req.from, settings: this.s }); if (!bal) return null;
+    const asked = round2(leaveDays({ ...req, to: req.to || req.from }, this.s).reduce((a, d) => a + d.hours, 0));
+    return asked > bal[bucket] ? `You have ${Math.max(0, bal[bucket])} h of ${bucket === "annual" ? "annual" : "sick / carer's"} leave; this asks for ${asked} h. Anything past your balance is unpaid unless the owner approves it.` : null;
   }
   decideLeave(user, leaveId, { approve, reason = "" }) {
     this.mustBeOffice(user); const l = this.store.get("leave", leaveId); if (!l || l.state !== "with office") throw err(400, "Nothing to decide");
@@ -159,8 +177,12 @@ export class Payroll {
   addCertificate(user, personId, { day, file = null }) { this.mustBeSelfOrOffice(user, personId); if (!day) throw err(400, "Which day?"); return this.store.insert("hourFixes", { personId, day, kind: "certificate", file, state: "filed" }, user.id); }
   /** The owner accepts a sick day without a certificate → Sign works again; pay doesn't change. */
   waiveCertificate(user, personId, { day, reason = "" }) { this.mustBeOffice(user); return this.store.insert("hourFixes", { personId, day, kind: "certificate", waived: true, reason: reason || "Accepted without a certificate", state: "accepted" }, user.id); }
-  /** The owner pays a leave request even though the balance has run out (or stops that). */
-  setLeavePaid(user, leaveId, { payAnyway = true } = {}) { this.mustBeOffice(user); const l = this.store.get("leave", leaveId); if (!l) throw err(404, "Leave not found"); return this.store.update("leave", leaveId, { payAnyway: Boolean(payAnyway) }, user.id); }
+  /** The owner pays a leave request even though the balance has run out (or stops that). Kat #10: exceptional only, so a written reason. */
+  setLeavePaid(user, leaveId, { payAnyway = true, reason = "" } = {}) {
+    this.mustBeOffice(user); const l = this.store.get("leave", leaveId); if (!l) throw err(404, "Leave not found");
+    if (payAnyway && String(reason).trim().length < this.s.payAnywayMinReason) throw err(400, "Write why this leave is paid past the balance (it's kept on record)");
+    return this.store.update("leave", leaveId, { payAnyway: Boolean(payAnyway), payAnywayReason: payAnyway ? String(reason).trim() : null, payAnywayBy: payAnyway ? user.id : null }, user.id);
+  }
   /** "Told the day before" → no overtime meal that day. */
   waiveMeal(user, personId, { day }) { this.mustBeOffice(user); return this.store.insert("hourFixes", { personId, day, kind: "meal-waived", state: "accepted" }, user.id); }
 
@@ -184,7 +206,7 @@ export class Payroll {
     if (String(answer).trim().length < 2) throw err(400, "Write an answer"); return this.store.update("questions", questionId, { state: "answered", answer: answer.trim(), answeredAt: this.now() }, user.id);
   }
 
-  // ---- texts: sign-off open (hours, bonus, money back), reminders at 8 pm Wednesday and 7 am Thursday to anyone not signed
+  // ---- texts: sign-off open (hours, bonus, money back), a reminder at 8 pm Wednesday to anyone not signed (the close is before Kat starts at 9 am)
   sendReminders(user, { kind = "reminder" } = {}) {
     this.mustBeOffice(user); const week = this.weekFor(this.runPayDay()), out = [];
     for (const p of this.staff()) {
@@ -294,7 +316,7 @@ export class Payroll {
   recalls(user) { this.mustBeOffice(user); const bk = this.book(); return this.store.find("jobs", (j) => j.recallOpen).map((j) => ({ ...j, bonus: bk.results[j.id] })); }
 
   // ---- leave balances
-  leaveBalance(user, personId) { this.mustBeSelfOrOffice(user, personId); return leaveBalance({ person: this.person(personId), requests: this.store.all("leave"), today: dayOf(this.now()), settings: this.s }); }
+  leaveBalance(user, personId) { this.mustBeSelfOrOffice(user, personId); return leaveBalance({ person: this.person(personId), requests: this.leaveFor(personId), today: dayOf(this.now()), settings: this.s }); }
 
   // ---- the technician's job cards: one card per job (sale + install together), stage tracker, "was / now"
   bonusCards(user, personId, payDay = this.runPayDay()) {

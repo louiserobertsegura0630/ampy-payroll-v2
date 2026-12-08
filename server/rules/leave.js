@@ -1,10 +1,13 @@
 // Leave → pay lines. Pure. Follows the Ampy Payroll Manual (Leave):
 //   · approved leave only; 7.6 h a full day at the rate (weekends and public holidays 0); annual leave adds a 17.5% loading
 //     line; sick and carer's leave no loading; unpaid leave $0; leave counts toward the 38 (hours.js)
-//   · every sick day needs a certificate or statutory declaration: a missing one blocks that week's Sign button, but sick
-//     pay is still paid on time — unless the setting "Hold sick days without a certificate" is on (OFF on Live)
+//   · every sick day needs a certificate or statutory declaration: a missing one blocks that week's Sign button (Cody to
+//     decide, #21), but sick pay is still paid on time — unless the setting "Hold sick days without a certificate" is on
 //   · no leave balance left → the day becomes unpaid leave / unpaid sick leave; part of a day left → that part is paid and
-//     the rest unpaid (open question #10); the owner can mark a request "pay anyway" by hand
+//     the rest unpaid (Kat #10). Kat: no negative balances unless exceptional, approved and written down — so "pay anyway"
+//     needs a written reason. Xero's balance is the real one: the app starts from it (person.leaveOpening).
+//   · Christmas shutdown days (Kat #4) are annual leave with loading, taken off the balance; not enough balance → the
+//     rest is unpaid for now and flagged for Kat. Real public holidays are never taken off the balance.
 import { addDays, at, isWeekend, round2 } from "./dates.js";
 
 export const LEAVE_KINDS = ["annual", "sick", "carers", "unpaid", "other"];
@@ -36,12 +39,12 @@ export function leaveLines({ requests, weekDays, rate, certs = [], ledger = null
       const sick = ["sick", "carers"].includes(req.kind);
       if (sick && !certs.includes(d.day)) certMissing.push({ day: d.day, requestId: req.id });
       if (covered > 0) {
-        const line = { kind: "leave", leaveKind: req.kind, day: d.day, hours: round2(covered), amount: round2(covered * rate), requestId: req.id, label: `${labelOf(req.kind)} · ${round2(covered)} h` };
+        const line = { kind: "leave", leaveKind: req.kind, day: d.day, hours: round2(covered), amount: round2(covered * rate), requestId: req.id, label: `${labelOf(req.kind)}${req.shutdown ? " (shutdown)" : ""} · ${round2(covered)} h`, ...(req.shutdown ? { shutdown: true } : {}) };
         if (sick && s.holdSickWithoutCertificate && !certs.includes(d.day)) { held.push({ ...line, reason: "Held — sick certificate needed" }); return; }
         lines.push(line); countByDay[d.day] = round2((countByDay[d.day] || 0) + covered);
         if (req.kind === "annual") lines.push({ kind: "leave-loading", day: d.day, hours: 0, amount: round2(covered * rate * s.annualLeaveLoadingPct / 100), requestId: req.id, label: `Leave loading ${s.annualLeaveLoadingPct}%` });
       }
-      if (short > 0) lines.push({ kind: "leave", leaveKind: sick ? "unpaid-sick" : "unpaid", day: d.day, hours: short, amount: 0, requestId: req.id, label: `${sick ? "Unpaid sick leave" : "Unpaid leave"} · ${short} h`, note: "No leave balance left" });
+      if (short > 0) lines.push({ kind: "leave", leaveKind: sick ? "unpaid-sick" : "unpaid", day: d.day, hours: short, amount: 0, requestId: req.id, label: `${sick ? "Unpaid sick leave" : "Unpaid leave"}${req.shutdown ? " (shutdown)" : ""} · ${short} h`, note: "No leave balance left", ...(req.shutdown ? { shutdown: true } : {}) });
       if (!paidKind) lines.push({ kind: "leave", leaveKind: req.kind, day: d.day, hours: d.hours, amount: 0, requestId: req.id, label: `${labelOf(req.kind)} · ${d.hours} h` });
     });
   }
@@ -82,22 +85,32 @@ export function leaveAllowed(req, blocked = []) {
 export const getsLeave = (person) => !["contractor", "casual"].includes(person?.employmentType) && !person?.offPayroll;
 
 /**
+ * Kat #4: Christmas shutdown days are annual leave, not public holidays. One approved annual-leave request per shutdown
+ * weekday the person didn't work and has no other approved leave on, so the days come off the balance like any leave.
+ * workedDays / takenDays = days with hours / with approved leave.
+ */
+export function shutdownRequests({ person, workedDays = [], takenDays = [], settings: s }) {
+  if (s.christmasDaysPay !== "annual-leave" || !getsLeave(person)) return [];
+  return (s.shutdownDays || [])
+    .filter((d) => !isWeekend(d) && !s.publicHolidays.includes(d) && !workedDays.includes(d) && !takenDays.includes(d) && (!person.leftOn || d < person.leftOn) && (!person.startedOn || d >= person.startedOn))
+    .map((d) => ({ id: `shutdown:${person.id}:${d}`, personId: person.id, kind: "annual", state: "approved", from: d, to: d, shutdown: true, reason: "Christmas shutdown" }));
+}
+
+/**
  * Weekday public holidays in the week that the person did NOT work → paid as an ordinary day (7.6 h at their rate), and
  * counted toward the 38. A holiday they worked is paid at the public holiday rate in hours.js instead. Christmas shutdown
- * days marked "Public Holiday" (settings.shutdownDays) pay the same way, or as annual leave (open question #4).
+ * days (settings.shutdownDays) pay here only when christmasDaysPay is "public-holiday"; as "annual-leave" (Kat #4) they
+ * are leave requests (shutdownRequests) and come off the balance.
  */
 export function publicHolidayLines({ person, weekDays, workedByDay, rate, settings: s }) {
   if (!getsLeave(person)) return [];
   const out = [];
   for (const d of weekDays) {
     if (isWeekend(d) || workedByDay[d] > 0) continue;
-    const shutdown = (s.shutdownDays || []).includes(d) && !s.publicHolidays.includes(d);
+    const shutdown = (s.shutdownDays || []).includes(d) && !s.publicHolidays.includes(d) && s.christmasDaysPay !== "annual-leave";
     if (!s.publicHolidays.includes(d) && !shutdown) continue;
     const h = s.leaveHoursPerDay, amount = round2(h * rate);
-    if (shutdown && s.christmasDaysPay === "annual-leave") {
-      out.push({ kind: "leave", leaveKind: "annual", day: d, hours: h, amount, label: `Annual leave (shutdown) · ${h} h`, shutdown: true });
-      out.push({ kind: "leave-loading", day: d, hours: 0, amount: round2(amount * s.annualLeaveLoadingPct / 100), label: `Leave loading ${s.annualLeaveLoadingPct}%`, shutdown: true });
-    } else out.push({ kind: "public-holiday", day: d, hours: h, amount, label: `${shutdown ? "Shutdown day (public holiday)" : "Public holiday"} · ${h} h` });
+    out.push({ kind: "public-holiday", day: d, hours: h, amount, label: `${shutdown ? "Shutdown day (public holiday)" : "Public holiday"} · ${h} h` });
   }
   return out;
 }

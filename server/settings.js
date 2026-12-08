@@ -7,50 +7,68 @@ export const DEFAULTS = {
   payDay: "thursday", // the week is Thu → Wed, paid the Thursday after
   // hours (Payroll Manual › Hours and Overtime)
   lunchMinutes: 45, lunchAfterHours: 5, // no lunch clocked (or left running) → counts as 45 min; days of 5 h or less lose no lunch
-  paidSmokoMinutes: 10, // Open question #1 (10 or 15?): the first part of lunch is a paid smoko
+  paidSmokoMinutes: 10, // Kat (#1): 10 min paid rest break (Electrical 13.9, Clerks 15.2) — never taken off pay
   minUnpaidLunchMinutes: 30, // the unpaid part of lunch is never under 30 min
   ordinaryDailyHours: 7.6, ordinaryWeeklyHours: 38, otFirstHours: 2, otFirstMult: 1.5, otAfterMult: 2,
-  leaveCountsTowardWeek: true, // leave (and a public holiday not worked) counts toward the 38
+  leaveCountsTowardWeek: true, // Kat (#12): leave and a public holiday not worked count toward the 38
+  // when ordinary hours may be worked (Kat: each Award has its own). Weekday time outside the span is overtime.
+  spans: { tech: { from: "06:00", to: "18:00" }, office: { from: "07:00", to: "19:00", saturdayTo: "12:30" } }, // Electrical 13.3; Clerks 13.3
+  officeMaxOrdinaryDay: 10, // Clerks 21.1(b): past 10 ordinary hours in a day is overtime
   // weekends and public holidays: rate tiers and the minimum hours paid
-  saturday: { firstHours: 2, firstMult: 1.5, afterMult: 2, minHours: 4, officeMinHours: 3 },
+  saturday: { firstHours: 2, firstMult: 1.5, afterMult: 2, minHours: 4, officeMinHours: 3 }, // Kat (#9): techs 4 h minimum, 2 h at 1.5× then 2× (Electrical 20.1, 20.3); office 3 h minimum only after 38 h that week (Clerks 21.4(b))
   sunday: { mult: 2, minHours: 4 },
   publicHolidayMult: 2.5, publicHolidayMinHours: 4,
-  officeSaturdayMorning: { mult: 1.25, until: "12:30", maxHours: 5.5 }, // office only, and only after a full week
+  officeSaturdayMorning: { mult: 1.25 }, // Clerks 24.2: office staff whose agreed hours include Saturday morning (person.saturdayMorningOrdinary) — 7 am to 12:30 pm, while the week is under 38
   publicHolidays: ["2026-12-25", "2026-12-28", "2027-01-01", "2027-01-26"],
   // weekly award allowances (technicians): paid in full for any week with hours; none on the offset clause
   allowances: { tool: 22.31, industry: 41.41, licence: 40.29 },
-  // overtime meals: worked on each day's own overtime past that day's ordinary finish
-  meals: { tech: { afterHours: 2, amount: 20.60 }, office: { overHours: 1.5, amount: 20.75, secondOverHours: 4, secondAmount: 16.62 } },
-  // apprentices: at least this % of the Electrical worker Grade 5 rate, by year
+  // overtime meals: on each day's own overtime past that day's ordinary finish. Techs: weekends and public holidays too
+  // (Kat #15; Electrical 18.5(a)); office: overtime after their ordinary finish (Clerks 19.5)
+  meals: { tech: { afterHours: 2, amount: 20.60, weekends: true }, office: { overHours: 1.5, amount: 20.75, secondOverHours: 4, secondAmount: 16.62 } },
+  // Award minimum rates (Kat #8, Electrical 16.2). A new line each year: it starts from the first full pay week on or after `from`.
+  // An entry may also carry new `allowances` (they replace the ones above from that week).
+  awardRates: [{ from: "2026-07-01", grade5: 29.45, grade1: 26.44 }],
+  // apprentices: at least this % of the Electrical worker Grade 5 rate, by year (Kat #8, Electrical 16.4)
   apprenticePct: { standard: [50, 60, 70, 82], year12: [55, 65, 70, 82] },
-  grade5Rate: null, // Open question #8: the real Grade 5 rate (null = the minimum check is off)
-  adultApprenticeRate: null, // Open question #8
-  apprenticeBelowMinimum: "top-up", // Open question #8: "top-up" (pay the minimum and flag it) or "flag" (flag only)
+  adultApprentice: { year1PctOfGrade5: 80, laterYears: "grade1", allowancePct: [80, 87, 87, 87] }, // 21 or over at the start (from 2014): Electrical 16.4(b)(v)–(vi)
+  grade5Rate: null, // leave null — the rate comes from awardRates (a number here overrides it, for tests)
+  apprenticeBelowMinimum: "top-up", // Kat (#8): pay the Award minimum AND flag it, so Kat fixes the rate in Xero
   // leave
   leaveHoursPerDay: 7.6, annualLeaveLoadingPct: 17.5,
   sickCertificateAfterDays: 0, // every sick day needs a certificate or statutory declaration (from 5 Nov)
-  holdSickWithoutCertificate: false, // OFF on Live: sick pay is paid on time; a missing certificate only blocks Sign
-  annualLeaveHoursPerYear: 152, sickLeaveHoursPerYear: 76, // Open question #2 (6 or 10 sick days): today 10 days (76 h)
-  leaveHoursFromServiceTitan: 7.6, // Open question #5 (8 h or 7.6 h a day): today the app pays 7.6
-  christmasDaysPay: "public-holiday", // Open question #4: shutdown days marked "Public Holiday" pay as "public-holiday" or "annual-leave"
-  shutdownDays: [], // Christmas shutdown days ServiceTitan marks "Public Holiday" (not real public holidays)
-  noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (the owner can mark it paid by hand)
-  partBalance: "split", // Open question #10: balance runs out part-way through a day → pay what's left, the rest unpaid
+  holdSickWithoutCertificate: false, // OFF on Live: sick pay is paid on time (Kat #21: don't hold the rest of the pay)
+  annualLeaveHoursPerYear: 152, sickLeaveHoursPerYear: 76, // Kat (#2): 10 sick days (76 h) a year — the NES
+  leaveHoursFromServiceTitan: 7.6, // Kat (#5): a leave day is 7.6 h (the person's ordinary day), not ServiceTitan's 8
+  christmasDaysPay: "annual-leave", // Kat (#4): shutdown days are annual leave (with loading), taken off the balance
+  shutdownDays: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"], // ServiceTitan marks them "Public Holiday" — they are not
+  noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (the owner can pay it anyway, with a written reason)
+  partBalance: "split", // Kat (#10): balance runs out part-way through a day → pay what's left, the rest unpaid
+  leaveBalanceSource: "xero", // Kat (#10): Xero's balance is the real one; the app starts from it (person.leaveOpening) and must be checked against it
+  payAnywayMinReason: 5, // Kat (#10): paying leave past the balance is only for exceptional cases, approved and written down
   leaveNoticeDays: 14, // requests need 2 weeks' notice, or a reason (sick and carer's leave never)
   // bonuses (example values — set the real ones privately)
   salesPct: 5, installPct: 5, minJobSubtotal: 1000, holdDays: 30, // both jars need the job to be at least $1,000 before GST
   legacyBelowJob: 2000, legacyJobNumbers: ["2019"], // old system jobs never earn (number below 2000, plus #2019)
   membershipTargetDrop: 2.5, // a membership sold on the job lowers its profit target (and floor) by 2.5 points
-  membershipDropNeeds2AWeek: false, // Open question #11: today every membership job gets the drop
-  financeTargetDrop: "half-fee", // Open question #6: "half-fee" (half the plan's merchant fee) or "flat" (financeFlatDrop points)
+  membershipDropNeeds2AWeek: false, // Cody to decide (#16): today every membership job gets the drop
+  financeTargetDrop: "half-fee", // Cody / Ed to decide (#6): "half-fee" (half the plan's merchant fee) or "flat" (financeFlatDrop points)
   financeFlatDrop: 2.5,
-  leaversEarn: false, // Open question #7: people who left earn nothing from their leaving date
+  leaversEarn: "review", // Kat (#7): bonuses of people who left are HELD for review (not paid, not dropped) until Cody confirms the policy. false = earn nothing from the leaving date; true = earn as normal
   labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged)
-  overtimeJobCost: "spread", // Open question #13: overtime cost spread over the week's job hours
+  overtimeJobCost: "spread", // Kat is fine with spread (#18); Ed to confirm: overtime cost spread over the week's job hours
   hireMinimum: 500, // hire of $500 or more goes on the job's true cost
   sundriesPct: 0, // Sandbox adds 2% sundries to true cost; Live adds none
   rulesFrom: "2026-08-13", firstPayDay: "2026-11-05", // jobs paid before rulesFrom were paid the old way; bonuses due before the first pay day are paid once, as catch-up
   superRatePct: 12, // bonuses INCLUDE super: pay = pot ÷ 1.12
+  // Kat (#11): super is only due on ordinary time earnings (OTE). true = super is paid on it.
+  superOn: {
+    ordinary: true, officeSaturday: true, // ordinary hours (office Saturday morning is ordinary time at 1.25×)
+    ot1: false, ot2: false, saturday1: false, saturday2: false, sunday: false, // overtime is not OTE
+    holiday: true, // a public holiday worked — paid super to be safe until Kat confirms
+    leave: true, leaveLoading: true, publicHoliday: true, // paid leave, its loading and a public holiday not worked
+    allowances: { tool: true, industry: true, licence: true }, // Kat: industry and licence yes; tool depends on the allowance — Kat to confirm
+    meals: false, // overtime meals: never
+  },
   profitTargets: { Electrical: 65, Plumbing: 60, HVAC: 50, Solar: 50, Default: 65 }, // the owner edits these in Settings
   bonusFloorPts: 10, // floor = target − 10; between floor and target the sliding scale pays a part bonus
   reviewAmount: 30, reviewOfficeAmount: 30, reviewMinJob: 500, reviewsFrom: "2026-10-01", membershipPct: 10, bookingAmount: 5,
@@ -63,10 +81,10 @@ export const DEFAULTS = {
   scoreDefaultDays: 90,
   // sign-off: opens Wednesday when the person clocks off (or at 5 pm), closes Thursday at the close time
   signOffOpensDay: 3, signOffOpensTime: "17:00",
-  signOffClosesTime: "14:00", // Open question #12: today 2 pm (the owner checks from 5:30 am)
-  remindersAt: ["20:00", "07:00"], // reminder texts: 8 pm Wednesday, 7 am Thursday
-  questionAnswerBy: "09:00", // the owner's question text: "please answer before 9 am"
-  sickCertBlockRollsBonuses: true, // Open question #16: a missing certificate blocks Sign, so bonuses roll
+  signOffClosesTime: "05:30", // Kat (#17): everything must be ready for her by 9 am Thursday, so 2 pm was too late. 5:30 am (when the owner starts checking) until Cody confirms
+  remindersAt: ["20:00"], // reminder text: 8 pm Wednesday (the 7 am one was after the close)
+  questionAnswerBy: "08:30", // the owner's question text: "please answer before 8:30 am" — leaves time before Kat starts at 9
+  sickCertBlockRollsBonuses: true, // Cody to decide (#21): a missing certificate blocks Sign, so bonuses roll. Wages and sick pay still pay on time
   extraPayMinReason: 5,
   // tax: a rough weekly estimate for Tax Holding only — payslips use Xero's real figure
   taxBrackets: [[350, 0], [700, 0.19], [1800, 0.325], [Infinity, 0.37]],
@@ -82,7 +100,9 @@ export function loadSettings(file = new URL("./settings.local.json", import.meta
 /** Settings over settings: nested groups (targets, weights, allowances …) merge key by key. */
 export function mergeSettings(base, over = {}) {
   const out = { ...base, ...over };
-  for (const k of ["profitTargets", "rankWeights", "allowances", "saturday", "sunday", "officeSaturdayMorning", "scoreGoals"]) out[k] = { ...base[k], ...(over[k] || {}) };
+  for (const k of ["profitTargets", "rankWeights", "allowances", "saturday", "sunday", "officeSaturdayMorning", "scoreGoals", "adultApprentice"]) out[k] = { ...base[k], ...(over[k] || {}) };
   out.meals = { tech: { ...base.meals.tech, ...(over.meals?.tech || {}) }, office: { ...base.meals.office, ...(over.meals?.office || {}) } };
+  out.spans = { tech: { ...base.spans?.tech, ...(over.spans?.tech || {}) }, office: { ...base.spans?.office, ...(over.spans?.office || {}) } };
+  out.superOn = { ...base.superOn, ...(over.superOn || {}), allowances: { ...base.superOn?.allowances, ...(over.superOn?.allowances || {}) } };
   return out;
 }

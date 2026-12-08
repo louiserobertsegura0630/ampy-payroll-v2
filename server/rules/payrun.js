@@ -6,11 +6,13 @@
 //   · a bonus already paid (its sourceRef on an approved run) is never paid twice; a rolled or held bonus comes back next week
 //   · approve needs everyone signed, or a written reason; approving LOCKS every line (a snapshot that never changes)
 //   · changed after payment: a locked line whose would-be amount now differs by more than $1 is listed, never silently changed
-//   · super: 12% on top of wages, allowances and leave; bonuses and Extra Pay already include theirs; money back never
+//   · super (Kat #11): 12% on top of ordinary time earnings only — ordinary hours, paid leave, public holidays and the
+//     allowances ticked in settings.superOn. Never on overtime, the all-purpose top-up on overtime hours, or overtime
+//     meals. Bonuses and Extra Pay already include theirs; money back never. Contractors: only when "super applies".
 import { round2, dayOf } from "./dates.js";
 import { weekHours, payRate, allowanceLines, mealLines } from "./hours.js";
 import { leaveLines, leaveLedger, publicHolidayLines, leaveDays } from "./leave.js";
-import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf } from "./bonus.js";
+import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld } from "./bonus.js";
 import { applySignOff } from "./signoff.js";
 import { taxEstimate } from "./tax.js";
 
@@ -51,6 +53,13 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   }
   for (const m of memberships) { const l = membershipLine(m, s, peopleById); if (l) due.push({ ...l, ref: `membership:${m.id}`, payDay: m.payDay, status: "paid" }); }
   for (const l of bookingLines(bookings, s, peopleById)) { const b = bookings.find((x) => x.id === l.bookingId); due.push({ ...l, ref: `booking:${b.id}`, payDay: b.payDay, status: "paid" }); }
+  // Kat #7: a leaver's bonuses from the leaving date are held for review — not paid, not dropped — until Cody confirms
+  for (let i = due.length - 1; i >= 0; i--) {
+    const l = due[i], p = peopleById[l.personId];
+    if (!leaverHeld(p, l.payDay, s)) continue;
+    held.push({ personId: l.personId, ref: l.ref, kind: l.kind, pay: l.pay, superAmount: l.superAmount, jobId: l.jobId ?? null, jobNumber: l.jobNumber ?? null, payDay: l.payDay, leaver: true, reason: `Left on ${p.leftOn} — held until Cody confirms what leavers get (Kat #7)` });
+    due.splice(i, 1);
+  }
   return { due, held, missed, results };
 }
 
@@ -65,7 +74,7 @@ export const groupOf = (p) => (p.isOffice ? "office" : "tech");
  */
 export function personWeek({ person: person0, week, timesheets, fixes, leave, certs, book, receipts, adjustments = [], extras = [], waivedMeals = [], signOff, signState, paidRefs, settings: s }) {
   const person = person0.employmentType === "contractor" ? { ...person0, offPayroll: true } : person0; // contractors: no wages, leave or wage super here
-  const days = weekDaysOf(week), pr = payRate(person, s), rate = pr.rate;
+  const days = weekDaysOf(week), pr = payRate(person, s, week.start), rate = pr.rate;
   // a full day of approved annual leave ignores a stray clock-in (no extra pay, no clock-out check)
   const fullLeaveDays = new Set(leave.filter((r) => r.state === "approved" && r.kind === "annual" && !r.partDay).flatMap((r) => leaveDays(r, s).map((d) => d.day)));
   const rows = timesheets.filter((t) => !fullLeaveDays.has(dayOf(t.from)));
@@ -78,7 +87,8 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
   for (const l of ph.filter((x) => x.hours > 0)) leaveByDay[l.day] = round2((leaveByDay[l.day] || 0) + l.hours);
   const wages = weekHours({ rows, fixes, days, rate, settings: s, person, leaveByDay });
   const lv = { ...lv0, lines: [...lv0.lines, ...ph], total: round2(lv0.total + ph.reduce((a, l) => a + l.amount, 0)) };
-  const allowances = person.offPayroll ? [] : allowanceLines({ person, wages, settings: s });
+  const paidLeaveHours = round2(lv.lines.filter((l) => ["leave", "public-holiday"].includes(l.kind) && l.amount > 0).reduce((a, l) => a + l.hours, 0));
+  const allowances = person.offPayroll ? [] : allowanceLines({ person, wages, settings: s, weekStart: week.start, paidLeaveHours });
   const meals = person.offPayroll ? [] : mealLines({ person, wages, waived: waivedMeals, settings: s });
   const allowanceTotal = round2(allowances.reduce((a, l) => a + l.amount, 0)), mealTotal = round2(meals.reduce((a, l) => a + l.amount, 0));
 
@@ -92,19 +102,31 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
   const bonuses = sum(BONUS_KINDS), reimb = sum(["reimbursement"]), adj = sum(["adjustment"]), extraPay = sum(["extra-pay"]);
   const earned = person.offPayroll ? 0 : round2(wages.total + allowanceTotal + mealTotal + lv.total);
   const total = round2(earned + bonuses + adj + extraPay); // money back is on top, never in the pay total
-  const superWage = person.offPayroll ? 0 : round2((wages.total + allowanceTotal + lv.total) * s.superRatePct / 100);
+  const so = s.superOn || {};
+  const superBase = person.offPayroll ? 0 : round2(
+    Object.entries(wages.pay).reduce((a, [k, v]) => a + (so[k] ? v : 0), 0) // ordinary hours only — overtime is not OTE
+    + allowances.reduce((a, l) => a + (l.superable ?? l.amount), 0)
+    + lv.lines.reduce((a, l) => a + ((l.kind === "leave" && so.leave) || (l.kind === "leave-loading" && so.leaveLoading) || (l.kind === "public-holiday" && so.publicHoliday) ? l.amount : 0), 0)
+    + (so.meals ? mealTotal : 0));
+  const superWage = round2(superBase * s.superRatePct / 100);
   const superBonus = round2(paid.reduce((a, l) => a + (l.superAmount || 0), 0));
   const tax = taxEstimate(total, s);
   const problems = [
     ...(pr.note ? [{ kind: pr.below ? "apprentice-below-minimum" : "apprentice-rate", text: pr.note }] : []),
     ...(wages.noRate && !person.offPayroll ? [{ kind: "no pay rate", text: "No pay rate in Xero" }] : []),
-    ...lv0.certMissing.map((c) => ({ kind: "certificate-missing", day: c.day, text: `Sick day ${c.day} — no certificate yet (Sign is blocked)` })),
-    ...lv0.lines.filter((l) => l.note === "No leave balance left").map((l) => ({ kind: "leave-unpaid", day: l.day, text: `${l.label} — no balance left` })),
+    ...lv0.certMissing.map((c) => ({ kind: "certificate-missing", day: c.day, text: `Sick day ${c.day} — no certificate yet${s.sickCertBlockRollsBonuses ? " (Sign is blocked)" : ""}` })),
+    ...lv0.lines.filter((l) => l.note === "No leave balance left").map((l) => (l.shutdown
+      ? { kind: "shutdown-short", day: l.day, text: `Shutdown ${l.day} — not enough annual leave (${l.hours} h unpaid). Kat to sort out under the Award (Kat #4)` }
+      : { kind: "leave-unpaid", day: l.day, text: `${l.label} — no balance left` })),
+    ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${person.isOffice ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),
+    ...(person0.employmentType === "contractor" && person0.superApplies == null ? [{ kind: "contractor-super", text: "Super not set for this contractor — Kat to tick whether super applies (Kat #3)" }] : []),
+    ...book.held.filter((h) => h.leaver && h.personId === person.id && h.payDay <= week.payDay).map((h) => ({ kind: "leaver-bonus-held", text: `${h.kind} bonus $${Number(h.pay || 0).toFixed(2)}${h.jobNumber ? ` (job ${h.jobNumber})` : ""} held — ${h.reason}` })),
     ...(!weightOf(person, s).noLevel || person.isOffice || person.offPayroll ? [] : [{ kind: "no-level", text: "No level set — counted as 100" }]),
   ];
   return { personId: person.id, name: person.name, group: groupOf(person), week, payRate: pr,
     wages: person.offPayroll ? { ...wages, total: 0, offPayroll: true } : wages, allowances, allowanceTotal, meals, mealTotal, leave: lv,
-    lines: paid, heldLines: held, rolledLines: rolled, bonuses, moneyBack: reimb, adjustments: adj, extraPay, total, superWage, superBonus,
+    lines: paid, heldLines: held, rolledLines: rolled, bonuses, moneyBack: reimb, adjustments: adj, extraPay, total, superBase, superWage, superBonus,
+    superNote: person0.employmentType === "contractor" && person0.superApplies ? "Super applies — pay 12% on the labour part of their invoices in Xero (the app doesn't see invoices)" : null,
     superTotal: round2(superWage + superBonus), tax, net: round2(total - tax), signState, certMissing: lv0.certMissing, problems };
 }
 
