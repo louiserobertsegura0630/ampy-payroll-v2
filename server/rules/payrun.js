@@ -9,8 +9,11 @@
 //   · super (Kat #11): 12% on top of ordinary time earnings only — ordinary hours, paid leave, public holidays and the
 //     allowances ticked in settings.superOn. Never on overtime, the all-purpose top-up on overtime hours, or overtime
 //     meals. Bonuses and Extra Pay already include theirs; money back never. Contractors: only when "super applies".
+//   · Awards (Kat #26): a person on an Award the app doesn't pay yet (Plumbing) has their wages, leave and allowances done by
+//     hand by Kat — flagged, never guessed. Bonuses still pay. A trade in settings.awardToConfirm (HVAC) with no Award set
+//     is flagged for Cody to confirm.
 import { round2, dayOf } from "./dates.js";
-import { weekHours, payRate, allowanceLines, mealLines } from "./hours.js";
+import { weekHours, payRate, allowanceLines, mealLines, awardOf } from "./hours.js";
 import { leaveLines, leaveLedger, publicHolidayLines, leaveDays } from "./leave.js";
 import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld } from "./bonus.js";
 import { applySignOff } from "./signoff.js";
@@ -73,7 +76,9 @@ export const groupOf = (p) => (p.isOffice ? "office" : "tech");
  * → { personId, wages, allowances, meals, leave, lines, total, superTotal, tax, net, problems, certMissing, … }
  */
 export function personWeek({ person: person0, week, timesheets, fixes, leave, certs, book, receipts, adjustments = [], extras = [], waivedMeals = [], signOff, signState, paidRefs, settings: s }) {
-  const person = person0.employmentType === "contractor" ? { ...person0, offPayroll: true } : person0; // contractors: no wages, leave or wage super here
+  const award = awardOf(person0), awardInfo = s.awards?.[award] ?? { name: award };
+  const byHand = person0.employmentType !== "contractor" && awardInfo.built === false; // Kat #26: an Award the app doesn't pay yet
+  const person = person0.employmentType === "contractor" || byHand ? { ...person0, offPayroll: true, byHand } : person0; // contractors (and by-hand Awards): no wages, leave or wage super here
   const days = weekDaysOf(week), pr = payRate(person, s, week.start), rate = pr.rate;
   // a full day of approved annual leave ignores a stray clock-in (no extra pay, no clock-out check)
   const fullLeaveDays = new Set(leave.filter((r) => r.state === "approved" && r.kind === "annual" && !r.partDay).flatMap((r) => leaveDays(r, s).map((d) => d.day)));
@@ -118,13 +123,15 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
     ...lv0.lines.filter((l) => l.note === "No leave balance left").map((l) => (l.shutdown
       ? { kind: "shutdown-short", day: l.day, text: `Shutdown ${l.day} — not enough annual leave (${l.hours} h unpaid). Kat to sort out under the Award (Kat #4)` }
       : { kind: "leave-unpaid", day: l.day, text: `${l.label} — no balance left` })),
-    ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${person.isOffice ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),
+    ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${award === "clerks" ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),
     ...(person0.employmentType === "contractor" && person0.superApplies == null ? [{ kind: "contractor-super", text: "Super not set for this contractor — Kat to tick whether super applies (Kat #3)" }] : []),
     ...book.held.filter((h) => h.leaver && h.personId === person.id && h.payDay <= week.payDay).map((h) => ({ kind: "leaver-bonus-held", text: `${h.kind} bonus $${Number(h.pay || 0).toFixed(2)}${h.jobNumber ? ` (job ${h.jobNumber})` : ""} held — ${h.reason}` })),
+    ...(byHand ? [{ kind: "award-by-hand", text: `${awardInfo.name}: the app doesn't pay this Award yet — Kat works out this week's wages, leave and allowances by hand (${wages.hours} h worked). Bonuses are paid as normal (Kat #26)` }] : []),
+    ...(!person0.award && !person.offPayroll && (s.awardToConfirm || []).includes(person0.trade) ? [{ kind: "award-to-confirm", text: `${person0.trade} tech paid under the ${awardInfo.name} until Cody confirms their Award (Kat #26)` }] : []),
     ...(!weightOf(person, s).noLevel || person.isOffice || person.offPayroll ? [] : [{ kind: "no-level", text: "No level set — counted as 100" }]),
   ];
-  return { personId: person.id, name: person.name, group: groupOf(person), week, payRate: pr,
-    wages: person.offPayroll ? { ...wages, total: 0, offPayroll: true } : wages, allowances, allowanceTotal, meals, mealTotal, leave: lv,
+  return { personId: person.id, name: person.name, group: groupOf(person), week, payRate: pr, award: { key: award, code: awardInfo.code ?? null, name: awardInfo.name, byHand },
+    wages: person.offPayroll ? { ...wages, total: 0, offPayroll: true, byHand } : wages, allowances, allowanceTotal, meals, mealTotal, leave: lv,
     lines: paid, heldLines: held, rolledLines: rolled, bonuses, moneyBack: reimb, adjustments: adj, extraPay, total, superBase, superWage, superBonus,
     superNote: person0.employmentType === "contractor" && person0.superApplies ? "Super applies — pay 12% on the labour part of their invoices in Xero (the app doesn't see invoices)" : null,
     superTotal: round2(superWage + superBonus), tax, net: round2(total - tax), signState, certMissing: lv0.certMissing, problems };

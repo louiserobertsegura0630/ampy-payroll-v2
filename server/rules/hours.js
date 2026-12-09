@@ -21,6 +21,8 @@
 //   · overtime meals: on each day's own overtime past that day's ordinary finish (weekly overtime never earns a meal) —
 //     techs past 7.6 h or outside 6–6, and 2 h or more on a weekend or public holiday (Kat #15); office past 10 h or
 //     outside 7 am – 7 pm (their ordinary day)
+//   · each person is on one Award (Kat #26, awardOf): person.award, else office → Clerks, trade Plumbing → Plumbing, else
+//     Electrical. The Award decides the rules above; the Plumbing Award isn't built yet (its pay is done by hand — payrun.js)
 //   · apprentices are paid at least the Award minimum (Kat #8): their year's % of the Grade 5 rate; adult apprentices 80%
 //     of Grade 5 in year 1, then the Grade 1 rate. Rates come from settings.awardRates by the week's date.
 import { at, dayOf, hoursBetween, isWeekend, weekday, round2, thursdayFrom } from "./dates.js";
@@ -73,10 +75,14 @@ export function hoursOutside(blocks, fromTime, toTime) {
 }
 /** Hours of a day's blocks that fall inside a window (office Saturday morning 7 am – 12:30 pm). */
 const hoursInside = (blocks, fromTime, toTime) => blocks.reduce((a, b) => a + hoursBetween(b.from, b.to), 0) - hoursOutside(blocks, fromTime, toTime);
+/** The person's Award (Kat #26): their own setting, else office → Clerks, trade Plumbing → Plumbing, everyone else → Electrical. */
+export const awardOf = (p) => p?.award || (p?.isOffice ? "clerks" : /plumb/i.test(p?.trade || "") ? "plumbing" : "electrical");
+const isClerks = (p) => awardOf(p) === "clerks";
 /** The span of ordinary hours for this person's Award. */
-const spanOf = (person, s) => (person?.isOffice ? s.spans.office : s.spans.tech);
+const spanOf = (person, s) => (isClerks(person) ? s.spans.office : s.spans.tech);
 
-const isTech = (p) => Boolean(p) && !p.isOffice && !p.isOwner && !p.isAdmin && p.employmentType !== "contractor";
+/** A technician on the Electrical Award (the daily method, weekly allowances and apprentice minimums are its rules). */
+const isTech = (p) => Boolean(p) && awardOf(p) === "electrical" && !p.isOwner && !p.isAdmin && p.employmentType !== "contractor";
 
 /** Split one overtime day's overtime hours into the 1.5× and 2× tiers. */
 const tiers = (ot, s) => { const ot1 = Math.min(ot, s.otFirstHours); return { ot1, ot2: Math.max(0, ot - ot1) }; };
@@ -89,7 +95,7 @@ const tiers = (ot, s) => { const ot1 = Math.min(ot, s.otFirstHours); return { ot
 export function weekHours({ rows, fixes = [], days, rate, settings: s, person = null, leaveByDay = {} }) {
   const merged = mergeDays(rows);
   const lunches = rows.filter((r) => r.kind === "lunch");
-  const office = Boolean(person?.isOffice);
+  const office = isClerks(person);
   const out = days.map((day) => {
     const fix = fixes.find((f) => f.day === day);
     const blocks = merged[day] || [];
@@ -192,7 +198,7 @@ export function apprenticeMinimum(person, s, weekStart = null) {
  * → { rate, xeroRate, minimum, below, note }
  */
 export function payRate(person, s, weekStart = null) {
-  const xeroRate = Number(person?.rate || 0), y = apprenticeYear(person);
+  const xeroRate = Number(person?.rate || 0), y = awardOf(person) === "electrical" ? apprenticeYear(person) : null; // Electrical apprentices only
   if (!y) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: null };
   const minimum = apprenticeMinimum(person, s, weekStart);
   if (minimum == null) return { rate: xeroRate, xeroRate, minimum: null, below: false, note: "Award rate not set for this week — minimum not checked" };
@@ -232,7 +238,7 @@ export function allowanceLines({ person, wages, settings: s, weekStart = null, p
  */
 export function mealLines({ person, wages, waived = [], settings: s }) {
   if (person?.isOwner || person?.employmentType === "contractor") return [];
-  const office = Boolean(person?.isOffice), out = [];
+  const office = isClerks(person), out = [];
   for (const d of wages.days.filter((x) => x.kind === "weekday" || (!office && s.meals.tech.weekends && x.paid > 0))) {
     const ot = d.kind !== "weekday" ? Number(d.paid || 0) : office ? Number(d.officeOt || 0) : round2(d.dailyOt ?? Math.max(0, d.paid - s.ordinaryDailyHours));
     if (waived.includes(d.day)) { if (ot > 0) out.push({ kind: "meal", day: d.day, amount: 0, note: office ? "Told 24 hours before — no meal" : "Told the day before — no meal" }); continue; }

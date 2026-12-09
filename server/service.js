@@ -361,6 +361,13 @@ export class Payroll {
   }
   growMyPay(user, personId, input = {}, days) { return growMyPay(this.scorecard(user, personId, days), input, this.s); }
   teamBoard(user, days) { if (!user) throw err(401, "Log in first"); const viewer = this.store.get("people", user.id) ?? user; return teamBoardFor(viewer, this.staff().map((p) => this.scorecard({ id: p.id, isAdmin: true }, p.id, days))); }
+  // ---- Awards (Kat #26): the office picks each person's Award as they're taken on (Electrical, Clerks or Plumbing). Logged.
+  setAward(user, personId, { award } = {}) {
+    this.mustBeOffice(user); const p = this.person(personId);
+    if (!this.s.awards?.[award]) throw err(400, `Pick an Award: ${Object.keys(this.s.awards || {}).join(", ")}`);
+    this.store.insert("settingsLog", { key: `award:${personId}`, before: p.award ?? null, after: award }, user.id);
+    return this.store.update("people", personId, { award }, user.id);
+  }
   setTeamBoard(user, personId, on) { this.mustBeSelfOrOffice(user, personId); if (user.id !== personId && !user.isAdmin) throw err(403, "Only you can choose this"); return this.store.update("people", personId, { teamBoard: Boolean(on) }, user.id); }
 
   // ---- Tax Holding: after each approved pay run, how much to set aside (PAYG estimate + super owing)

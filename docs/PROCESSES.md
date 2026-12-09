@@ -6,11 +6,13 @@ go in `server/settings.local.json` (never uploaded); the code ships with placeho
 examples are tests in `test/manual.test.mjs` (answers copied from the manual, never from the code). Kat's answers
 (payroll, 8 Dec 2026) are checked against the two Awards — the **Electrical, Electronic and Communications Contracting
 Award 2020 (MA000025)** for technicians and the **Clerks – Private Sector Award 2020 (MA000002)** for office staff — and
-tested in `test/kat.test.mjs` plus the "Kat #…" scenarios.
+tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answers and Ed's answers (9 Dec 2026) are tested in
+`test/kat-ed.test.mjs` plus the last block of scenarios. A third Award, the **Plumbing and Fire Sprinklers Award 2020
+(MA000036)**, is in the list for when plumbers start (not built yet — their pay is done by hand).
 
 | # | Process | Rule in plain words | Code | Checked by |
 |---|---|---|---|---|
-| 1 | People | Name, role, trade, hourly rate (Xero), rank (apprentice years change the install split), office or tradesperson, admin, full-time / casual / contractor, offset clause, burden rate, scorecard trade (picked at hub onboarding), leaving date. Contractors get no wages or leave here. | `server/seed.js`, `people` table | scenarios |
+| 1 | People | Name, role, trade, hourly rate (Xero), rank (apprentice years change the install split), office or tradesperson, admin, full-time / casual / contractor, offset clause, burden rate, scorecard trade (picked at hub onboarding), leaving date, **Award** (Kat #26: Electrical, Clerks or Plumbing, set by the office — not set → office: Clerks, trade Plumbing: Plumbing, everyone else: Electrical). Contractors get no wages or leave here. A plumber's wages, leave and allowances are done by hand until the Plumbing Award is built (flagged); an HVAC tech with no Award set is flagged for Cody to confirm. | `server/seed.js`, `people` table, `rules/hours.js` `awardOf`, `service.js` `setAward` | scenarios "Pick an Award", "Air conditioning techs", kat-ed.test |
 | 2 | Hours worked | Clock-ins merged (overlaps never counted twice), each block on the day it starts. | `rules/hours.js` `mergeDays` | hours.test |
 | 3 | Lunch | A day = clock-in to clock-out minus the unpaid part of lunch. Lunch counts 45 min (none clocked, or left running → 45; clocked → its length up to 45). The first 10 min is a paid smoko; the unpaid part is never under 30 min; time off past 45 min is unpaid too. Days of 5 h or less lose nothing (Kat #14). **Worked through lunch** (ticked on a fix) → no lunch taken off, and the Pay Run flags the day: the Award meal-break penalty (Electrical 150%, Clerks 200%, until a break is given) isn't worked out by the app yet. | `rules/hours.js` `dayHours`, `unpaidLunchMinutes`; `service.js` `fixDay` | hours.test, manual #12, scenario "Worked through lunch" |
 | 4 | Overtime | Ordinary 7.6 h a day, 38 h a week; overtime only after 38 h (leave and public holidays not worked count toward the 38). On each overtime day the first 2 h are 1.5×, the rest 2×. **Techs (Electrical Award):** worked out weekly AND day by day — the higher pays (clause 20.1(c), each day stands alone); weekday time outside **6 am – 6 pm** is always overtime (clauses 13.3, 20.1(a)). **Office (Clerks Award):** weekly; ordinary hours 7 am – 7 pm, up to 10 h a day (clause 21.1). The spans are settings (`spans`). | `rules/hours.js` `weekHours` | hours.test, manual #12–14, #45 |
@@ -28,7 +30,7 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios.
 | 10a | Texts | Sign-off open (hours, bonuses, money back); a reminder at 8 pm Wednesday to anyone not signed; the owner's question about a day: "please answer before 8:30 am" (Kat starts at 9). Logged, never sent by the prototype. | `service.js` `sendReminders`, `questionDay`, `answerQuestion` | scenarios "Reminders", "Owner's Thursday check" |
 | 11 | Job bonus jars | Sale 5% of the subtotal ex GST to the seller. Install 5% shared by everyone with hours on the job, by counted hours = hours × level weight (no level → 100, flagged). Both need the job to be at least $1,000 before GST. | `rules/bonus.js` `jobBonus`, `installShares`, `weightOf` | manual #1–5, bonus.test |
 | 12 | Profit check | Margin before bonus = (price − true cost) ÷ price. Targets by trade (Electrical 65, Plumbing 60, HVAC 50, Solar 50 — **the owner edits them**); floor = target − 10. Drops stack: membership sold on the job −2.5; Customer Finance − half the plan's merchant fee. **Full jars if the margin is still at or above target after the full bonus; nothing (flagged) at or under the floor; in between share = (margin before − floor) ÷ (10 + bonus %).** Sale and install cut the same. | `rules/bonus.js` `targetFor`, `shareFor`; `service.js` `setTradeTargets` | manual #6–8, bonus.test, scenario "Trade targets" |
-| 12a | True cost | Quoted materials + labour at burden rate (job-clock hours × burden × that week's overtime factor) + drive time + hire of $500 or more + receipts + recalls (+ sundries %, 0 on Live). No burden rate yet → pay rate, flagged. | `rules/labour.js` `withLabour`, `jobLabour` | manual #6, group4.test, scenarios "Overtime is job cost", "True cost" |
+| 12a | True cost | Quoted materials + labour at burden rate + drive time + hire of $500 or more + receipts + recalls (+ sundries %, 0 on Live). No burden rate yet → pay rate, flagged. **Labour (Ed #18):** each job-clock row's hours × burden, plus the overtime worked in that row — overtime is charged to the job it was worked on (weekday: time outside the span, then the day's last hours past the ordinary ones, first 2 h at 1.5× then 2×; weekends and public holidays: all day; minimum hours paid but not worked go on that day's jobs). Ed's fallback "spread": every job hour × the week's overtime factor. | `rules/labour.js` `withLabour`, `jobLabour`, `weekExtras` | manual #6, group4.test, kat-ed.test, scenarios "Overtime on its own job", "Overtime spread", "True cost" |
 | 13 | Super | A bonus and Extra Pay include super: pay = amount ÷ 1.12. **Super on top (12%) is only on ordinary time earnings** (Kat #11): ordinary hours, office Saturday-morning ordinary hours, paid leave and loading, public holidays, and the allowances ticked in `superOn` (industry and licence yes; tool yes until Kat confirms). **Never on overtime**, the all-purpose top-up on overtime hours, or overtime meals. A public holiday worked gets super until Kat says otherwise. **Contractors:** super only when Kat ticks "super applies" on them (Kat #3) — the Pay Run asks until it's set. | `rules/bonus.js` `withSuper` | manual #15, #60 |
 | 14 | 30-day hold | Payable on the first Thursday on or after (later of finished, fully paid) + 30 days. Not finished or not fully paid → held. | `rules/bonus.js` | bonus.test |
 | 15 | Recalls | Frozen while the recall is open. An admin releases it with the fix's cost, which goes on the job; the profit check runs again; **the 30-day wait starts again from the release**; the people on the job get a message. | `rules/bonus.js`, `service.js` `releaseRecall` | manual #11, scenario "Recall" |
@@ -76,23 +78,32 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios.
 | #15 Overtime meals | Not weekdays only | `meals.tech.weekends` |
 | #17 Close time | Must be ready by 9 am Thursday | `signOffClosesTime` "05:30" (Cody to confirm) |
 
+## Kat's and Ed's answers (9 Dec 2026) — now in the settings
+
+| Question | Answer | Setting |
+|---|---|---|
+| #23 Super on the tool allowance | Yes | `superOn.allowances.tool` true |
+| #24 Super on a public holiday worked | Yes | `superOn.holiday` true |
+| #25 Office Saturday overtime meal | No (Clerks 19.5: only after their ordinary finish) | — (none paid) |
+| #26 Which Award? | Plumbers: Plumbing and Fire Sprinklers Award (MA000036). Air conditioning techs: Cody to confirm when they start. Add all three Awards and pick one per person | `awards`, `awardToConfirm`, person `award` |
+| #6 Finance fee a job cost? (Ed) | No — it stays in overhead and goes into the rate we bill customers | — (never a job cost) |
+| #18 Overtime in job costs (Ed) | Charge it to the job it was worked on (spread over the week only if that can't be done) | `overtimeJobCost` "job" |
+
 ## Still open — settings with today's value
 
 | Question | Setting | Today | Who decides |
 |---|---|---|---|
-| #6 Customer Finance: half the merchant fee, or a flat 2.5 points? Is the fee a job cost? | `financeTargetDrop`, `financeFlatDrop` | Half the fee, not a job cost | Cody (and Ed) |
+| #6 Customer Finance: lower the profit target by half the merchant fee, or a flat 2.5 points? (Ed: the fee itself stays in overhead) | `financeTargetDrop`, `financeFlatDrop` | Half the fee | Cody |
 | #7 Leavers: pay bonuses earned before leaving? (Kat: check the contracts first) | `leaversEarn` | Held for review | Cody |
 | #10 Part of a leave day when the balance runs out — Kat's view given, Cody to confirm | `partBalance` | Split | Cody |
 | #16 Membership −2.5: only for techs selling 2 a week? | `membershipDropNeeds2AWeek` | Every membership job | Cody |
 | #17 Exact sign-off close time | `signOffClosesTime` | 05:30 | Cody |
-| #18 Overtime job cost (Kat is fine with spread) and each tech's burden rate | `overtimeJobCost`, person `burdenRate` | Spread | Ed |
+| #18 Each tech's burden rate (Cody shared his sums; Ed is checking them with him) | person `burdenRate` | Pay rate, flagged | Ed and Cody |
 | #19 Time allowance: 1.2 or 1.25 hours per sold hour? | — | Not built | Cody |
 | #20 How a sale visit links to its install in ServiceTitan | — | Not built | Cody / ServiceTitan |
 | #21 Missing certificate: roll that week's bonuses? | `sickCertBlockRollsBonuses` | Yes (Sign is blocked) | Cody |
 | #22 Hours sold vs hours installed: now or later? | — | Not built | Cody (and Ed) |
-| Tool allowance: super or not? (Kat: depends on the allowance) | `superOn.allowances.tool` | Super paid | Kat |
-| Super on a public holiday worked? | `superOn.holiday` | Super paid | Kat |
-| Office Saturday overtime meals? (Clerks 19.5 says "after the ordinary finish") | — | Not paid | Kat |
-| Plumbing / HVAC techs: which Award covers them? | — | Electrical rules | Kat |
+| Air conditioning techs: which Award? (The Plumbing Award's coverage, clause 4.2(a), names "heating, airconditioning or ventilation plumbing") | person `award`, `awardToConfirm` | Electrical, flagged | Cody (then Kat) |
+| Plumbing Award rules: 8 h days with a rostered day off every 4 weeks or another agreed arrangement (clauses 15.2, 15.4), its rates (18.1) and allowances (21) — build when the first plumber starts | `awards.plumbing.built` | Not built: paid by hand, flagged | Kat |
 
 **Not built yet:** the time allowance (hours sold vs hours installed — waiting on Cody's exact sum), how a sale visit is linked to its install in ServiceTitan, ServiceTitan / Xero / hub connections (this backend reads its own tables), texts and emails actually sending, receipts app / phone widget, van GPS and the burden rate calculator (later).

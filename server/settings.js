@@ -23,7 +23,7 @@ export const DEFAULTS = {
   // weekly award allowances (technicians): paid in full for any week with hours; none on the offset clause
   allowances: { tool: 22.31, industry: 41.41, licence: 40.29 },
   // overtime meals: on each day's own overtime past that day's ordinary finish. Techs: weekends and public holidays too
-  // (Kat #15; Electrical 18.5(a)); office: overtime after their ordinary finish (Clerks 19.5)
+  // (Kat #15; Electrical 18.5(a)); office: overtime after their ordinary finish (Clerks 19.5), so none on Saturdays (Kat #25)
   meals: { tech: { afterHours: 2, amount: 20.60, weekends: true }, office: { overHours: 1.5, amount: 20.75, secondOverHours: 4, secondAmount: 16.62 } },
   // Award minimum rates (Kat #8, Electrical 16.2). A new line each year: it starts from the first full pay week on or after `from`.
   // An entry may also carry new `allowances` (they replace the ones above from that week).
@@ -51,11 +51,12 @@ export const DEFAULTS = {
   legacyBelowJob: 2000, legacyJobNumbers: ["2019"], // old system jobs never earn (number below 2000, plus #2019)
   membershipTargetDrop: 2.5, // a membership sold on the job lowers its profit target (and floor) by 2.5 points
   membershipDropNeeds2AWeek: false, // Cody to decide (#16): today every membership job gets the drop
-  financeTargetDrop: "half-fee", // Cody / Ed to decide (#6): "half-fee" (half the plan's merchant fee) or "flat" (financeFlatDrop points)
+  financeTargetDrop: "half-fee", // Cody to decide (#6): "half-fee" (half the plan's merchant fee) or "flat" (financeFlatDrop points).
+  // Ed (#6): the fee itself stays in overhead (it goes into the rate we bill customers) — it is never a job cost
   financeFlatDrop: 2.5,
   leaversEarn: "review", // Kat (#7): bonuses of people who left are HELD for review (not paid, not dropped) until Cody confirms the policy. false = earn nothing from the leaving date; true = earn as normal
-  labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged)
-  overtimeJobCost: "spread", // Kat is fine with spread (#18); Ed to confirm: overtime cost spread over the week's job hours
+  labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged). Ed and Cody are finalising each tech's burden rate (#18)
+  overtimeJobCost: "job", // Ed (#18): overtime is charged to the job it was worked on. "spread" = over all the week's job hours (his fallback); "none" = no overtime in job costs
   hireMinimum: 500, // hire of $500 or more goes on the job's true cost
   sundriesPct: 0, // Sandbox adds 2% sundries to true cost; Live adds none
   rulesFrom: "2026-08-13", firstPayDay: "2026-11-05", // jobs paid before rulesFrom were paid the old way; bonuses due before the first pay day are paid once, as catch-up
@@ -64,11 +65,21 @@ export const DEFAULTS = {
   superOn: {
     ordinary: true, officeSaturday: true, // ordinary hours (office Saturday morning is ordinary time at 1.25×)
     ot1: false, ot2: false, saturday1: false, saturday2: false, sunday: false, // overtime is not OTE
-    holiday: true, // a public holiday worked — paid super to be safe until Kat confirms
+    holiday: true, // Kat (#24): a public holiday worked gets super
     leave: true, leaveLoading: true, publicHoliday: true, // paid leave, its loading and a public holiday not worked
-    allowances: { tool: true, industry: true, licence: true }, // Kat: industry and licence yes; tool depends on the allowance — Kat to confirm
+    allowances: { tool: true, industry: true, licence: true }, // Kat (#11, #23): super on all three, each with its own setting
     meals: false, // overtime meals: never
   },
+  // Awards (Kat #26). Each person is on one: person.award, else office → Clerks, trade Plumbing → Plumbing, everyone else →
+  // Electrical. Plumbing is listed but not built yet: its hours work differently (8 h days with a rostered day off every
+  // 4 weeks, or another arrangement agreed with the staff — clauses 15.2, 15.4), with its own rates and allowances. Until
+  // the first plumber starts and Kat confirms how they will work, a plumber's wages, leave and allowances are done by hand.
+  awards: {
+    electrical: { code: "MA000025", name: "Electrical, Electronic and Communications Contracting Award 2020", built: true },
+    clerks: { code: "MA000002", name: "Clerks – Private Sector Award 2020", built: true },
+    plumbing: { code: "MA000036", name: "Plumbing and Fire Sprinklers Award 2020", built: false },
+  },
+  awardToConfirm: ["HVAC"], // Kat (#26): air conditioning techs' Award is for Cody to confirm when they start — flagged until person.award is set
   profitTargets: { Electrical: 65, Plumbing: 60, HVAC: 50, Solar: 50, Default: 65 }, // the owner edits these in Settings
   bonusFloorPts: 10, // floor = target − 10; between floor and target the sliding scale pays a part bonus
   reviewAmount: 30, reviewOfficeAmount: 30, reviewMinJob: 500, reviewsFrom: "2026-10-01", membershipPct: 10, bookingAmount: 5,
@@ -103,6 +114,7 @@ export function mergeSettings(base, over = {}) {
   for (const k of ["profitTargets", "rankWeights", "allowances", "saturday", "sunday", "officeSaturdayMorning", "scoreGoals", "adultApprentice"]) out[k] = { ...base[k], ...(over[k] || {}) };
   out.meals = { tech: { ...base.meals.tech, ...(over.meals?.tech || {}) }, office: { ...base.meals.office, ...(over.meals?.office || {}) } };
   out.spans = { tech: { ...base.spans?.tech, ...(over.spans?.tech || {}) }, office: { ...base.spans?.office, ...(over.spans?.office || {}) } };
+  out.awards = Object.fromEntries([...new Set([...Object.keys(base.awards || {}), ...Object.keys(over.awards || {})])].map((k) => [k, { ...base.awards?.[k], ...(over.awards?.[k] || {}) }]));
   out.superOn = { ...base.superOn, ...(over.superOn || {}), allowances: { ...base.superOn?.allowances, ...(over.superOn?.allowances || {}) } };
   return out;
 }

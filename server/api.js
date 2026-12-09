@@ -18,6 +18,7 @@
 //   POST /api/extra-pay/:person {amount, reason, payDay} (office)   GET /api/true-hourly/:person[?payDay=]
 //   GET  /api/questions   POST /api/questions/:person {day, question} (office)   POST /api/questions/:id/answer {answer}
 //   POST /api/reminders {kind: "open" | "reminder"} (office)   POST /api/settings/targets {targets: { Electrical: 65, … }} (office)
+//   POST /api/people/:person/award {award: "electrical" | "clerks" | "plumbing"} (office, Kat #26)
 //   GET  /api/pay-run[?payDay=&group=office|tech]   POST /api/pay-run/xero-entered {payDay, tax: { personId: Xero's tax }}
 //   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
@@ -41,6 +42,7 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       const needUser = () => { if (!user) throw Object.assign(new Error("Log in first (x-user header)"), { status: 401 }); return user; };
       const [, r, a, b] = parts; const B = req.method === "POST" ? await body(req) : {};
       if (r === "health") return json(res, 200, { ok: true, now: P.now(), week: P.week() });
+      if (r === "people" && b === "award") return json(res, 200, P.setAward(needUser(), a, B));
       if (r === "settings" && a === "targets") return json(res, 200, P.setTradeTargets(needUser(), B.targets || {}));
       if (r === "settings") { needUser(); return json(res, 200, user.isAdmin ? P.s : { payDay: P.s.payDay, profitTargets: P.s.profitTargets }); }
       if (r === "people") { needUser(); return json(res, 200, P.staff().map((p) => (user.isAdmin ? p : { id: p.id, name: p.name, role: p.role }))); }
