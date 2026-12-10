@@ -31,7 +31,7 @@ const bucketOf = (kind) => (kind === "annual" ? "annual" : ["sick", "carers"].in
  * leaveLedger(...).fromAnnual (hours of a sick day paid from annual leave, Cody #21).
  * → { lines, held, certMissing, countByDay, total }
  */
-export function leaveLines({ requests, weekDays, rate, certs = [], ledger = null, fromAnnual = {}, settings: s }) {
+export function leaveLines({ requests, weekDays, rate, certs = [], ledger = null, fromAnnual = {}, noConsent = {}, settings: s }) {
   const lines = [], held = [], certMissing = [], countByDay = {};
   for (const req of requests.filter((r) => r.state === "approved")) {
     const days = leaveDays(req, s).filter((d) => weekDays.includes(d.day));
@@ -49,12 +49,13 @@ export function leaveLines({ requests, weekDays, rate, certs = [], ledger = null
         if (req.kind === "annual") lines.push({ kind: "leave-loading", day: d.day, hours: 0, amount: round2(covered * rate * s.annualLeaveLoadingPct / 100), requestId: req.id, label: `Leave loading ${s.annualLeaveLoadingPct}%` });
       }
       if (annualForSick > 0) { // Cody #21: no sick leave left → paid from annual leave (with its loading)
-        const h = round2(annualForSick), line = { kind: "leave", leaveKind: "annual", fromSick: true, day: d.day, hours: h, amount: round2(h * rate), requestId: req.id, label: `Annual leave (${labelOf(req.kind).toLowerCase()}, none left) · ${h} h` };
+        const h = round2(annualForSick), line = { kind: "leave", leaveKind: "annual", fromSick: true, day: d.day, hours: h, amount: round2(h * rate), requestId: req.id, consent: req.annualConsent ?? null, label: `Annual leave (${labelOf(req.kind).toLowerCase()}, none left) · ${h} h` };
         const loading = { kind: "leave-loading", day: d.day, hours: 0, amount: round2(h * rate * s.annualLeaveLoadingPct / 100), requestId: req.id, fromSick: true, label: `Leave loading ${s.annualLeaveLoadingPct}%` };
         if (s.holdSickWithoutCertificate && !certs.includes(d.day)) held.push({ ...line, reason: "Held — sick certificate needed" }, { ...loading, reason: "Held — sick certificate needed" });
         else { lines.push(line, loading); countByDay[d.day] = round2((countByDay[d.day] || 0) + h); }
       }
-      if (short > 0) lines.push({ kind: "leave", leaveKind: sick ? "unpaid-sick" : "unpaid", day: d.day, hours: short, amount: 0, requestId: req.id, label: `${sick ? "Unpaid sick leave" : "Unpaid leave"}${req.shutdown ? " (shutdown)" : ""} · ${short} h`, note: "No leave balance left", ...(req.shutdown ? { shutdown: true } : {}) });
+      const nc = sick ? Number(noConsent[`${req.id}:${d.day}`] || 0) : 0; // Kat (10 Dec): annual leave could have covered this, but no consent was ticked
+      if (short > 0) lines.push({ kind: "leave", leaveKind: sick ? "unpaid-sick" : "unpaid", day: d.day, hours: short, amount: 0, requestId: req.id, label: `${sick ? "Unpaid sick leave" : "Unpaid leave"}${req.shutdown ? " (shutdown)" : ""} · ${short} h`, note: "No leave balance left", ...(nc > 0 ? { noConsent: nc } : {}), ...(req.shutdown ? { shutdown: true } : {}) });
       if (!paidKind) lines.push({ kind: "leave", leaveKind: req.kind, day: d.day, hours: d.hours, amount: 0, requestId: req.id, label: `${labelOf(req.kind)} · ${d.hours} h` });
     });
   }
@@ -74,7 +75,7 @@ export function leaveLedger({ person, requests, settings: s }) {
   const days = [];
   for (const r of requests.filter((x) => x.personId === person.id && x.state === "approved" && bucketOf(x.kind))) for (const d of leaveDays(r, s)) if (d.day >= open.asAt) days.push({ ...d, req: r });
   days.sort((a, b) => a.day.localeCompare(b.day));
-  const taken = { annual: 0, sick: 0 }, paid = {}, fromAnnual = {};
+  const taken = { annual: 0, sick: 0 }, paid = {}, fromAnnual = {}, noConsent = {};
   const cover = (want, available) => (available >= want ? want : s.partBalance === "split" ? Math.max(0, available) : 0);
   for (const d of days) {
     const bucket = bucketOf(d.req.kind), weeks = Math.floor((at(d.day) - at(open.asAt)) / (7 * 86400000)), key = `${d.req.id}:${d.day}`;
@@ -85,10 +86,12 @@ export function leaveLedger({ person, requests, settings: s }) {
     const short = round2(d.hours - hours);
     if (short > 0 && bucket === "sick" && s.sickRunsOut === "annual-then-unpaid") {
       const fa = round2(cover(short, available("annual")));
-      if (fa > 0) { fromAnnual[key] = fa; taken.annual = round2(taken.annual + fa); }
+      // Kat (10 Dec): only with the person's consent, ticked on that request; without it the rest is unpaid
+      if (fa > 0 && s.sickAnnualNeedsConsent && !d.req.annualConsent?.given) noConsent[key] = fa;
+      else if (fa > 0) { fromAnnual[key] = fa; taken.annual = round2(taken.annual + fa); }
     }
   }
-  return { paid, fromAnnual, taken };
+  return { paid, fromAnnual, noConsent, taken };
 }
 
 /** Can this request be made? Blocked periods refuse annual / unpaid / other; sick and carer's are always allowed. */

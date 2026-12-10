@@ -150,15 +150,32 @@ export class Payroll {
   nextOpenPayDay(payDay) { const run = this.store.find("payRuns", (r) => r.payDay === payDay && r.state !== "draft")[0]; return run ? addDays(payDay, 7) : payDay; }
 
   // ---- leave
-  requestLeave(user, personId, req) {
+  requestLeave(user, personId, reqIn = {}) {
     this.mustBeSelfOrOffice(user, personId);
+    // Kat (10 Dec): sick or carer's leave carries the person's own answer to "use my annual leave if my sick leave runs out" — never
+    // pre-ticked, kept with the date and time and the words agreed to. Only the person can tick it; the app builds the record itself.
+    const { useAnnualLeave = false, annualConsent: _ignored, ...req } = reqIn;
+    const sick = ["sick", "carers"].includes(req.kind);
+    if (useAnnualLeave && !sick) throw err(400, "The annual leave box is only for sick or carer's leave");
+    if (useAnnualLeave && user.id !== personId) throw err(403, "Only the person can tick this box — they agree from their own phone");
     if (!getsLeave(this.person(personId))) throw err(400, "Contractors don't get leave");
     const ok = leaveAllowed(req, this.store.all("blockedPeriods")); if (!ok.ok) throw err(400, ok.reason);
     if (req.kind !== "sick" && req.kind !== "carers" && req.from < dayOf(this.now())) throw err(400, "Only sick / carer's leave can start in the past");
     const byOffice = user.isAdmin && user.id !== personId;
     if (!byOffice) { const n = noticeOk(req, dayOf(this.now()), this.s); if (!n.ok) throw err(400, n.reason); }
     const balanceWarning = this.balanceWarning(personId, req); // Kat #10: a warning, never a block
-    return this.store.insert("leave", { personId, ...req, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null, ...(balanceWarning ? { balanceWarning } : {}) }, user.id);
+    const consent = sick ? { annualConsent: useAnnualLeave ? { given: true, at: this.now(), by: user.id, wording: this.s.sickAnnualConsentText } : { given: false, at: this.now(), by: user.id } } : {};
+    return this.store.insert("leave", { personId, ...req, ...consent, state: byOffice ? "approved" : "with office", decidedBy: byOffice ? user.id : null, ...(balanceWarning ? { balanceWarning } : {}) }, user.id);
+  }
+  /** Kat (10 Dec): the person ticks "use my annual leave" on a sick or carer's request after sending it — until that pay is approved. */
+  giveAnnualConsent(user, leaveId) {
+    const l = this.store.get("leave", leaveId); if (!l) throw err(404, "Leave not found");
+    if (user?.id !== l.personId) throw err(403, "Only the person can tick this box — they agree from their own phone");
+    if (!["sick", "carers"].includes(l.kind)) throw err(400, "The annual leave box is only for sick or carer's leave");
+    if (l.annualConsent?.given) return l;
+    const payDay = payWeekOf(l.from).payDay;
+    if (this.store.find("payRuns", (r) => r.payDay === payDay && r.state !== "draft").length) throw err(400, "That pay has already been approved — ask Kat");
+    return this.store.update("leave", leaveId, { annualConsent: { given: true, at: this.now(), by: user.id, wording: this.s.sickAnnualConsentText, afterSending: true } }, user.id);
   }
   /** "You have X h of annual leave, this asks for Y h" — or null when there's enough (or no balance to check). */
   balanceWarning(personId, req) {

@@ -42,8 +42,11 @@ export const DEFAULTS = {
   christmasDaysPay: "annual-leave", // Kat (#4): shutdown days are annual leave (with loading), taken off the balance
   shutdownDays: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"], // ServiceTitan marks them "Public Holiday" — they are not
   noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (only the owner can pay it anyway — into a negative balance — with a written reason, Cody #21)
-  sickRunsOut: "annual-then-unpaid", // Cody (#21, 10 Dec): sick or carer's leave runs out → the rest comes from annual leave, then unpaid. Using annual leave needs
-  // the person's agreement (Fair Work), so each such day is flagged for Kat. "unpaid" = straight to unpaid sick leave (Kat #10)
+  sickRunsOut: "annual-then-unpaid", // Cody (#21, 10 Dec): sick or carer's leave runs out → the rest comes from annual leave (with loading), then unpaid.
+  // Kat (10 Dec): annual leave is only used when the person ticked the consent box on that sick leave request; no tick → the rest is
+  // unpaid. "unpaid" = straight to unpaid sick leave (Kat #10)
+  sickAnnualNeedsConsent: true, // Kat (10 Dec): the box is never pre-ticked; the request keeps who, the date and time and the words agreed to
+  sickAnnualConsentText: "I authorise AMPY to use my available annual leave balance to cover any portion of this sick leave request that exceeds my available paid personal/carer's leave balance. I understand that any remaining hours will be treated as unpaid leave.", // Kat's wording (10 Dec)
   partBalance: "split", // Kat (#10): balance runs out part-way through a day → pay what's left, the rest as sickRunsOut / noBalance say.
   // Confirmed 10 Dec (Louise: Cody's #21 answer already covers it)
   leaveBalanceSource: "xero", // Kat (#10): Xero's balance is the real one; the app starts from it (person.leaveOpening) and must be checked against it
@@ -63,12 +66,16 @@ export const DEFAULTS = {
     { key: "6-month-hybrid-1", name: "6-month hybrid (plan 1)", feePct: 1.75 }, // → −0.875
     { key: "6-month-hybrid-2", name: "6-month hybrid (plan 2)", feePct: 1.75 }, // → −0.875
   ],
-  // Cody (#7, 10 Dec): leavers keep their bonuses. The final pay has their last week's hours and all their annual leave paid out;
-  // bonuses are paid as they come due on the weekly pays for the next 4 weeks after it, so recalls can be covered. Bonuses due later
-  // are held for review. Kat checks with an adviser or Fair Work first: if earned bonuses must go with the final pay, that's done instead.
-  leaversEarn: "4-weeks", // "review" = every bonus from the leaving date held (Kat #7); false = nothing from the leaving date; true = earn as normal
-  leaverBonusWeeks: 4,
-  leaverRuleCheckedByKat: false, // until Kat confirms (an adviser or Fair Work), every leaver's final pay is flagged for her
+  // Cody (#7, 10 Dec): leavers keep their bonuses. Kat (10 Dec): most Awards say the final pay goes out within 7 days of leaving
+  // (Fair Work), so earned bonuses go with it — Cody's fallback. "final-pay" = a bonus due after the final pay is brought forward onto it
+  // when its job was finished and paid in full by the end of the final pay week (no recall open); a bonus not earned by then is held for
+  // review (Cody decides). The final pay also pays its bonuses without waiting for sign-off. The final pay is the Thursday after the pay
+  // week they leave in, so it is never more than 7 days after the leaving day.
+  // Other values: "4-weeks" = Cody's first idea (paid as they come due for 4 more weekly pays; not allowed, Kat 10 Dec); "review" = every
+  // bonus from the leaving date held (Kat #7); false = nothing from the leaving date; true = earn as normal
+  leaversEarn: "final-pay",
+  leaverBonusWeeks: 4, // only for "4-weeks"
+  leaverRuleCheckedByKat: true, // Kat (10 Dec): final pay within 7 days of leaving
   leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —
   // none when dismissed for misconduct (person.leftFor "misconduct"). Sick leave is never paid out (the NES).
   labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged). Ed and Cody are finalising each tech's burden rate (#18)
@@ -83,7 +90,9 @@ export const DEFAULTS = {
     ot1: false, ot2: false, saturday1: false, saturday2: false, sunday: false, // overtime is not OTE
     holiday: true, // Kat (#24): a public holiday worked gets super
     leave: true, leaveLoading: true, publicHoliday: true, // paid leave, its loading and a public holiday not worked
-    leavePayout: false, // annual leave (and its loading) paid out on leaving is not OTE (ATO SGR 2009/2) — Kat to confirm
+    leavePayout: false, // unused annual leave (and its loading) paid out on termination is not OTE or qualifying earnings (ATO, Payday Super
+    // from 1 Jul 2026, Table 13) — Kat confirmed 10 Dec. Only the termination payout: leave taken keeps super, and so would a cash-out
+    // during employment (the app has none)
     allowances: { tool: true, industry: true, licence: true }, // Kat (#11, #23): super on all three, each with its own setting
     meals: false, // overtime meals: never
   },

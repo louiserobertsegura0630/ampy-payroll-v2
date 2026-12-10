@@ -30,10 +30,10 @@ test("Cody #6: a finance plan that isn't in Settings gets no drop and is flagged
 // Two $2,000 jobs at 80% before bonus (full jars). L did all the install hours: install jar 5% × $2,000 = $100 → $89.29 + $10.71 super.
 //   #4501 paid 2 Nov → + 30 days = Wed 2 Dec → due Thu 3 Dec (before 24 Dec) → paid.
 //   #4502 paid 30 Nov → + 30 days = Wed 30 Dec → due Thu 31 Dec (after 24 Dec) → held for review.
-test("Cody #7: a leaver keeps their bonuses — due by the 4th weekly pay after the final pay (24 Dec) → paid; due later (31 Dec) → held for review", () => {
+test("Cody #7, his first idea (the \"4-weeks\" setting, not allowed — Kat 10 Dec): due by the 4th weekly pay after the final pay (24 Dec) → paid; due later (31 Dec) → held for review", () => {
   const job = (id, number, paidOn) => ({ id, number, trade: "Electrical", subtotal: 2000, cost: 400, soldById: "q", hoursByPerson: { l: 8 }, finishedOn: "2026-10-30", paidOn });
   const people = [{ id: "q", rank: "qualified" }, { id: "l", rank: "qualified", leftOn: "2026-11-20" }];
-  const b = bonusBook({ jobs: [job("a", "#4501", "2026-11-02"), job("b", "#4502", "2026-11-30")], people, reviews: [], memberships: [], bookings: [], settings: S });
+  const b = bonusBook({ jobs: [job("a", "#4501", "2026-11-02"), job("b", "#4502", "2026-11-30")], people, reviews: [], memberships: [], bookings: [], settings: { ...S, leaversEarn: "4-weeks" } });
   assert.deepEqual(b.due.filter((l) => l.personId === "l").map((l) => [l.jobNumber, l.kind, l.pay, l.payDay]), [["#4501", "install", 89.29, "2026-12-03"]]);
   assert.deepEqual(b.held.filter((h) => h.leaver).map((h) => [h.jobNumber, h.kind, h.pay, h.payDay, h.reason]), [["#4502", "install", 89.29, "2026-12-31", "Left on 2026-11-20 — due after 2026-12-24, the last pay leavers' bonuses go on (Cody #7): held for review"]]);
 });
@@ -68,10 +68,11 @@ test("Cody #7: no opening balance → nothing worked out, flagged; a negative ba
 //   Tue: no sick left; 10 − 4.6 = 5.4 h annual ($216 + $37.80); the last 2.2 h unpaid sick leave.
 //   Total $590. Balances after: annual 0, sick 0.
 const SICK = { id: "s", employmentType: "full-time", leaveOpening: { asAt: "2026-11-26", annual: 10, sick: 3 } };
-const SICK_DAYS = [{ id: "k1", personId: "s", kind: "sick", from: "2026-11-30", to: "2026-11-30", state: "approved" }, { id: "k2", personId: "s", kind: "sick", from: "2026-12-01", to: "2026-12-01", state: "approved" }];
+const YES = { given: true, at: "2026-11-30T07:05", by: "s" }; // Kat (10 Dec): annual leave only with the person's consent on the request
+const SICK_DAYS = [{ id: "k1", personId: "s", kind: "sick", from: "2026-11-30", to: "2026-11-30", state: "approved", annualConsent: YES }, { id: "k2", personId: "s", kind: "sick", from: "2026-12-01", to: "2026-12-01", state: "approved", annualConsent: YES }];
 const weekDays = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
 
-test("Cody #21: sick leave runs out → annual leave (with loading) → unpaid: Mon 3 h sick + 4.6 h annual; Tue 5.4 h annual + 2.2 h unpaid = $590", () => {
+test("Cody #21: sick leave runs out → annual leave (with loading, the box ticked) → unpaid: Mon 3 h sick + 4.6 h annual; Tue 5.4 h annual + 2.2 h unpaid = $590", () => {
   const ledger = leaveLedger({ person: SICK, requests: SICK_DAYS, settings: S });
   assert.deepEqual(ledger.fromAnnual, { "k1:2026-11-30": 4.6, "k2:2026-12-01": 5.4 });
   const lv = leaveLines({ requests: SICK_DAYS, weekDays, rate: 40, certs: ["2026-11-30", "2026-12-01"], ledger: ledger.paid, fromAnnual: ledger.fromAnnual, settings: S });

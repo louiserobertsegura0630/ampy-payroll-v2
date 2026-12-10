@@ -14,6 +14,7 @@
 //   GET  /api/grow-my-pay/:person[?accepted=&sale=&profit=&days=]   GET /api/team-board[?days=]
 //   GET  /api/tax-holding (office)        POST /api/tax-holding/:runId/set-aside
 //   POST /api/certificates/:person {day}   POST /api/certificates/:person/waive {day, reason} (office: accept without one)
+//   POST /api/leave/:id/consent (the person: use my annual leave if my sick leave runs out, Kat 10 Dec; a new sick request takes useAnnualLeave)
 //   POST /api/leave/:id/pay-anyway {payAnyway} (office)   POST /api/meals/:person/waive {day} (office: told the day before)
 //   POST /api/extra-pay/:person {amount, reason, payDay} (office)   GET /api/true-hourly/:person[?payDay=]
 //   GET  /api/questions   POST /api/questions/:person {day, question} (office)   POST /api/questions/:id/answer {answer}
@@ -59,6 +60,7 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "leave" && !a) { needUser(); return json(res, 200, st.find("leave", (l) => user.isAdmin ? (!q.person || l.personId === q.person) : l.personId === user.id)); }
       if (r === "leave" && b === "decide") return json(res, 200, P.decideLeave(needUser(), a, B));
       if (r === "leave" && b === "pay-anyway") return json(res, 200, P.setLeavePaid(needUser(), a, B));
+      if (r === "leave" && b === "consent") return json(res, 200, P.giveAnnualConsent(needUser(), a));
       if (r === "certificates" && b === "waive") return json(res, 200, P.waiveCertificate(needUser(), a, B));
       if (r === "certificates" && a) return json(res, 200, P.addCertificate(needUser(), a, B));
       if (r === "meals" && b === "waive") return json(res, 200, P.waiveMeal(needUser(), a, B));

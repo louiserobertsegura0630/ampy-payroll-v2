@@ -7,9 +7,9 @@
 //     flagged) if the margin before bonus is at or under the floor; in between, share = (margin before − floor) ÷
 //     (10 + bonus % of the price). Sale and install jars are cut the same. `margin` = the margin after the bonus paid.
 //   · a bonus INCLUDES super (pay = jar ÷ 1.12)
-//   · never earns: the owner and contractors. Someone who left (Cody #7): leaversEarn "4-weeks" = they keep their bonuses,
-//     paid as they come due up to the 4th weekly pay after their final pay (so recalls can be covered); any due later are
-//     held for review. "review" = every bonus from the leaving date held (Kat #7); false = nothing from the leaving date
+//   · never earns: the owner and contractors. Someone who left (Cody #7) keeps their bonuses: leaversEarn "final-pay" (Kat, 10 Dec:
+//     final pay within 7 days of leaving) = earned ones go in the final pay, the rest held for review (see bonusBook);
+//     "4-weeks" = paid as they come due up to the 4th weekly pay after their final pay; any due later held for review. "review" = every bonus from the leaving date held (Kat #7); false = nothing from the leaving date
 //     (their share goes to the others); true = they earn as normal
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
