@@ -72,7 +72,7 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 | #5 Leave day hours | 7.6 h | `leaveHoursFromServiceTitan` 7.6 |
 | #8 Apprentices | Award rates from 1 Jul 2026; pay the minimum and flag it | `awardRates`, `adultApprentice`, `apprenticeBelowMinimum` "top-up" |
 | #9 Short Saturday (techs) | 4 h minimum: 2 h at 1.5×, then 2× | `saturday` |
-| #10 Leave balance | Pay what's left, the rest unpaid; Xero is the real balance; a warning is fine | `partBalance` "split", `leaveBalanceSource` "xero", `payAnywayMinReason` |
+| #10 Leave balance | Pay what's left, the rest unpaid (part of a day split this way: confirmed by Louise, 10 Dec); Xero is the real balance; a warning is fine | `partBalance` "split", `leaveBalanceSource` "xero", `payAnywayMinReason` |
 | #11 Super on allowances | Only on ordinary time earnings; a setting per allowance | `superOn` |
 | #12 Public holiday not worked | Counts toward the 38 | `leaveCountsTowardWeek` |
 | #13 Weekend hours | Don't count toward the 38; office Saturday mornings follow the Clerks Award | `officeSaturdayMorning`, person `saturdayMorningOrdinary` |
@@ -87,7 +87,7 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 | #23 Super on the tool allowance | Yes | `superOn.allowances.tool` true |
 | #24 Super on a public holiday worked | Yes | `superOn.holiday` true |
 | #25 Office Saturday overtime meal | No (Clerks 19.5: only after their ordinary finish) | — (none paid) |
-| #26 Which Award? | Plumbers: Plumbing and Fire Sprinklers Award (MA000036). Air conditioning techs: Cody to confirm when they start. Add all three Awards and pick one per person | `awards`, `awardToConfirm`, person `award` |
+| #26 Which Award? | Plumbers: Plumbing and Fire Sprinklers Award (MA000036). Air conditioning techs: the Electrical Award (Louise, 10 Dec). Add all three Awards and pick one per person | `awards`, `awardToConfirm`, person `award` |
 | #6 Finance fee a job cost? (Ed) | No — it stays in overhead and goes into the rate we bill customers | — (never a job cost) |
 | #18 Overtime in job costs (Ed) | Charge it to the job it was worked on (spread over the week only if that can't be done) | `overtimeJobCost` "job" |
 | Xero (Ed, 9 Dec) | Job costs (burden rate, overtime on the job) are for project costing and bonuses only. Xero gets only the actual pay, from the Xero sheet Kat enters. The app posts nothing to Xero | — (no Xero connection) |
@@ -109,10 +109,8 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 
 | Question | Setting | Today | Who decides |
 |---|---|---|---|
-| #10 Part of a leave day when the balance runs out — Kat's view given, Cody to confirm | `partBalance` | Split | Cody |
 | #18 Each tech's burden rate (Cody shared his sums; Ed is checking them with him) | person `burdenRate` | Pay rate, flagged | Ed and Cody |
 | #19 Time allowance: 1.2 or 1.25 hours per sold hour? Cody asked for it in simpler words: a job sold as 10 h, top tech $100/h = $1,000 of labour; a tech paid 20% less ($80/h) gets 12 h (1.2: they cost $960) or 12.5 h (1.25: they cost the same $1,000) | — | Not built | Cody |
-| Air conditioning techs: which Award? (The Plumbing Award's coverage, clause 4.2(a), names "heating, airconditioning or ventilation plumbing") | person `award`, `awardToConfirm` | Electrical, flagged | Cody (then Kat) |
 | Plumbing Award rules: 8 h days with a rostered day off every 4 weeks or another agreed arrangement (clauses 15.2, 15.4), its rates (18.1) and allowances (21) — build when the first plumber starts | `awards.plumbing.built` | Not built: paid by hand, flagged | Kat |
 | #7 Leavers: can earned bonuses wait up to 4 weeks after the final pay, or must they go with it? (Cody asked Kat to check with an adviser or Fair Work) | `leaverRuleCheckedByKat` | Paid over 4 weeks, flagged | Kat |
 | #21 Sick leave paid from annual leave: the person has to agree (Fair Work) — how is that recorded? | `sickRunsOut` | Annual leave, flagged each day | Kat |

@@ -44,7 +44,8 @@ export const DEFAULTS = {
   noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (only the owner can pay it anyway — into a negative balance — with a written reason, Cody #21)
   sickRunsOut: "annual-then-unpaid", // Cody (#21, 10 Dec): sick or carer's leave runs out → the rest comes from annual leave, then unpaid. Using annual leave needs
   // the person's agreement (Fair Work), so each such day is flagged for Kat. "unpaid" = straight to unpaid sick leave (Kat #10)
-  partBalance: "split", // Kat (#10): balance runs out part-way through a day → pay what's left, the rest unpaid
+  partBalance: "split", // Kat (#10): balance runs out part-way through a day → pay what's left, the rest as sickRunsOut / noBalance say.
+  // Confirmed 10 Dec (Louise: Cody's #21 answer already covers it)
   leaveBalanceSource: "xero", // Kat (#10): Xero's balance is the real one; the app starts from it (person.leaveOpening) and must be checked against it
   payAnywayMinReason: 5, // Kat (#10): paying leave past the balance is only for exceptional cases, approved and written down
   leaveNoticeDays: 14, // requests need 2 weeks' notice, or a reason (sick and carer's leave never)
@@ -95,7 +96,8 @@ export const DEFAULTS = {
     clerks: { code: "MA000002", name: "Clerks – Private Sector Award 2020", built: true },
     plumbing: { code: "MA000036", name: "Plumbing and Fire Sprinklers Award 2020", built: false },
   },
-  awardToConfirm: ["HVAC"], // Kat (#26): air conditioning techs' Award is for Cody to confirm when they start — flagged until person.award is set
+  awardToConfirm: [], // Kat (#26) left air conditioning techs to Cody; Louise (10 Dec): they are on the Electrical Award, so nothing is flagged.
+  // Put a trade back in here to flag its techs until person.award is set
   profitTargets: { Electrical: 65, Plumbing: 60, HVAC: 50, Solar: 50, Default: 65 }, // the owner edits these in Settings
   bonusFloorPts: 10, // floor = target − 10; between floor and target the sliding scale pays a part bonus
   reviewAmount: 30, reviewOfficeAmount: 30, reviewMinJob: 500, reviewsFrom: "2026-10-01", membershipPct: 10, bookingAmount: 5,

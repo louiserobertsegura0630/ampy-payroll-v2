@@ -64,9 +64,12 @@ test("Kat #26: a plumber's pay is done by hand until the Plumbing Award is built
   assert.equal(w.problems.find((p) => p.kind === "award-by-hand").text, "Plumbing and Fire Sprinklers Award 2020: the app doesn't pay this Award yet — Kat works out this week's wages, leave and allowances by hand (7.6 h worked). Bonuses are paid as normal (Kat #26)");
 });
 
-test("Kat #26: an HVAC tech is paid under the Electrical Award and flagged until Cody confirms their Award; once it's set, no flag", () => {
+test("Louise (10 Dec, Kat #26): an HVAC tech is on the Electrical Award with no flag; a trade put back in awardToConfirm is flagged until their Award is set", () => {
   const hvac = { ...TECH, id: "h", trade: "HVAC" };
-  const flag = (p) => week(p, [{ ...row("2026-12-29", "07:00", "15:11", "X"), personId: "h" }]).problems.find((x) => x.kind === "award-to-confirm")?.text;
-  assert.equal(flag(hvac), "HVAC tech paid under the Electrical, Electronic and Communications Contracting Award 2020 until Cody confirms their Award (Kat #26)");
-  assert.equal(flag({ ...hvac, award: "electrical" }), undefined);
+  const flag = (p, settings = S) => week(p, [{ ...row("2026-12-29", "07:00", "15:11", "X"), personId: "h" }], { settings }).problems.find((x) => x.kind === "award-to-confirm")?.text;
+  assert.equal(awardOf(hvac), "electrical");
+  assert.equal(flag(hvac), undefined);
+  const s = { ...S, awardToConfirm: ["HVAC"] };
+  assert.equal(flag(hvac, s), "HVAC tech paid under the Electrical, Electronic and Communications Contracting Award 2020 until Cody confirms their Award (Kat #26)");
+  assert.equal(flag({ ...hvac, award: "electrical" }, s), undefined);
 });
