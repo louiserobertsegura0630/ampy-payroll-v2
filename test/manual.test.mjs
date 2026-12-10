@@ -56,9 +56,9 @@ test("#10 two installers; one leaves before the bonus is payable → the one who
   assert.deepEqual(r.lines.filter((l) => l.kind === "install").map((l) => [l.personId, l.pot]), [["q", 500]]);
 });
 
-test("#10b Kat #7 (today's setting \"review\"): the leaver's half of the $500 install jar is HELD — not paid, not given to the one who stayed", () => {
+test("#10b Kat #7 (the \"review\" setting): the leaver's half of the $500 install jar is HELD — not paid, not given to the one who stayed", () => {
   const people = [{ id: "q", rank: "qualified" }, { id: "l", rank: "qualified", leftOn: "2026-12-20" }];
-  const b = bonusBook({ jobs: [job({ cost: 2000, hoursByPerson: { q: 8, l: 8 } })], people, reviews: [], memberships: [], bookings: [], settings: S });
+  const b = bonusBook({ jobs: [job({ cost: 2000, hoursByPerson: { q: 8, l: 8 } })], people, reviews: [], memberships: [], bookings: [], settings: { ...S, leaversEarn: "review" } });
   assert.deepEqual(b.due.filter((l) => l.kind === "install").map((l) => [l.personId, l.pot]), [["q", 250]]);
   assert.deepEqual(b.held.filter((h) => h.leaver).map((h) => [h.personId, h.kind, h.pay, h.payDay]), [["l", "install", 223.21, "2027-01-07"]]); // $250 ÷ 1.12
 });

@@ -94,8 +94,8 @@ test("sign-off: a challenged line is held, the rest pays; not answered rolls bon
   assert.equal(signOffState(null, week, "2026-12-02T14:00", S), "not-yet"); // opens at 5 pm …
   assert.equal(signOffState(null, week, "2026-12-02T14:00", S, { clockOff: "2026-12-02T13:47" }), "open"); // … or when they clock off Wednesday
   assert.equal(signOffState(null, week, "2026-12-02T18:00", S), "open");
-  assert.equal(signOffState(null, week, "2026-12-03T05:00", S), "open"); // closes Thursday at the Settings time (5:30 am — before Kat starts at 9)
-  assert.equal(signOffState(null, week, "2026-12-03T05:30", S), "not-answered");
+  assert.equal(signOffState(null, week, "2026-12-03T08:59", S), "open"); // closes Thursday at the Settings time (9 am — when the office has ticked everything off, Cody #17)
+  assert.equal(signOffState(null, week, "2026-12-03T09:00", S), "not-answered");
   assert.equal(signOffState({ state: "accepted" }, week, "2026-12-03T09:00", S), "accepted");
   assert.equal(signOffState(null, week, "2026-12-02T18:00", S, { casual: true }), "not-needed"); // casuals don't sign
 });

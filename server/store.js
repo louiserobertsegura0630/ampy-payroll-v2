@@ -3,7 +3,7 @@
 // with who, when, before and after. Swap this for Postgres later without touching the rules.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 
-export const TABLES = ["people", "timesheets", "jobs", "reviews", "memberships", "bookings", "leave", "blockedPeriods", "hourFixes", "signOffs", "challenges", "receipts", "payRuns", "payLines", "changes", "messages", "archives", "quotes", "calls", "setAside", "dayNotes", "questions", "audit", "settingsLog"];
+export const TABLES = ["people", "timesheets", "jobs", "reviews", "memberships", "bookings", "leave", "blockedPeriods", "hourFixes", "signOffs", "challenges", "receipts", "payRuns", "payLines", "changes", "messages", "archives", "quotes", "calls", "estimates", "setAside", "dayNotes", "questions", "audit", "settingsLog"];
 
 export function openStore(dir = new URL("../data/", import.meta.url)) {
   const path = (t) => new URL(`${t}.json`, dir);

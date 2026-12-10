@@ -7,9 +7,10 @@
 //     flagged) if the margin before bonus is at or under the floor; in between, share = (margin before − floor) ÷
 //     (10 + bonus % of the price). Sale and install jars are cut the same. `margin` = the margin after the bonus paid.
 //   · a bonus INCLUDES super (pay = jar ÷ 1.12)
-//   · never earns: the owner and contractors. Someone who left (Kat #7): leaversEarn "review" = their bonuses from the
-//     leaving date are held for review (not paid, not dropped); false = nothing from the leaving date (their share goes to
-//     the others); true = they earn as normal
+//   · never earns: the owner and contractors. Someone who left (Cody #7): leaversEarn "4-weeks" = they keep their bonuses,
+//     paid as they come due up to the 4th weekly pay after their final pay (so recalls can be covered); any due later are
+//     held for review. "review" = every bonus from the leaving date held (Kat #7); false = nothing from the leaving date
+//     (their share goes to the others); true = they earn as normal
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
 //   · a recall freezes the bonus while it is open; its cost goes on the job; when it is done the 30-day wait starts again
@@ -26,8 +27,16 @@ export const isOwner = (p) => Boolean(p?.isOwner);
 export const isContractor = (p) => p?.employmentType === "contractor";
 /** Has this person left by that day (and leavers don't earn)? */
 export const leftBy = (p, day, s) => Boolean(p?.leftOn) && !s?.leaversEarn && (!day || p.leftOn <= day);
-/** Kat #7: has this person left by that day, with leavers' bonuses held for review? */
-export const leaverHeld = (p, day, s) => Boolean(p?.leftOn) && s?.leaversEarn === "review" && (!day || p.leftOn <= day);
+/** A leaver's final pay day (the Thursday after the pay week they left in) and the last pay day their bonuses are paid on (Cody #7). */
+export const finalPayDay = (p) => payWeekOf(p.leftOn).payDay;
+export const lastLeaverPayDay = (p, s) => addDays(finalPayDay(p), 7 * (s?.leaverBonusWeeks ?? 4));
+/** Is a leaver's bonus due on that day held for review? "review" (Kat #7): every one from the leaving date; "4-weeks" (Cody #7): those
+ * due after the last pay day leavers get. */
+export const leaverHeld = (p, day, s) => {
+  if (!p?.leftOn || (day && p.leftOn > day)) return false;
+  if (s?.leaversEarn === "review") return true;
+  return s?.leaversEarn === "4-weeks" && Boolean(day) && day > lastLeaverPayDay(p, s);
+};
 /** Can this person earn a bonus at all (on that day)? Never the owner, a contractor, a no-commission person, or a leaver. */
 export const canEarn = (p, s = null, day = null) => Boolean(p) && !isOwner(p) && !p.noCommission && !isContractor(p) && !leftBy(p, day, s);
 /** Why someone can't earn, for the Missed folder. */
@@ -66,12 +75,15 @@ export function isLegacyJob(number, s) {
 
 /**
  * The trade's target and floor for this job. Drops stack: a membership sold on the job (−2.5) and Customer Finance (half
- * the plan's merchant fee, e.g. 7% → −3.5). → { target, floor, base, drops: [{ label, points }] }
+ * the plan's merchant fee: 12-month no-interest 7% → −3.5, 6-month hybrid 1.75% → −0.875). The job carries its plan
+ * (financePlan, from settings.financePlans) or its fee (financeFeePct). → { target, floor, base, drops: [{ label, points }] }
  */
 export function targetFor(job, s) {
   const base = s.profitTargets[job.trade] ?? s.profitTargets.Default, drops = [];
   if (job.membershipSold && (!s.membershipDropNeeds2AWeek || job.sellerSells2AWeek)) drops.push({ label: "Membership sold on the job", points: s.membershipTargetDrop });
-  if (Number(job.financeFeePct) > 0) drops.push({ label: `Customer Finance (${job.financeFeePct}% plan)`, points: s.financeTargetDrop === "flat" ? s.financeFlatDrop : round4(job.financeFeePct / 2) });
+  const plan = job.financePlan ? (s.financePlans || []).find((x) => x.key === job.financePlan) : null;
+  const fee = plan ? Number(plan.feePct) : Number(job.financeFeePct);
+  if (fee > 0) drops.push({ label: `Customer Finance (${plan ? `${plan.name}, ${fee}%` : `${fee}% plan`})`, points: s.financeTargetDrop === "flat" ? s.financeFlatDrop : round4(fee / 2) });
   const target = round4(base - drops.reduce((a, d) => a + d.points, 0));
   return { target, floor: round4(target - s.bonusFloorPts), base, drops };
 }
@@ -108,6 +120,7 @@ export function jobBonus(job, people, s, extraCost = 0) {
     payDay = thursdayFrom(holdEnds);
   }
   const seller = people[job.soldById] ?? null, flags = [];
+  if (job.financePlan && !(s.financePlans || []).some((x) => x.key === job.financePlan)) flags.push({ kind: "finance-plan-unknown", text: `Customer Finance plan "${job.financePlan}" isn't in Settings — no target drop until it's added` });
   const everyone = [...new Set([job.soldById, ...Object.keys(job.hoursByPerson || {})].filter(Boolean))];
   const earners = everyone.filter((id) => canEarn(people[id], s, payDay));
   const left = everyone.filter((id) => people[id] && !isOwner(people[id]) && !isContractor(people[id]) && leftBy(people[id], payDay, s));

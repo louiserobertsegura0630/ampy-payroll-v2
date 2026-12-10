@@ -1,5 +1,6 @@
 // Weekly sign-off. Pure. Ampy Payroll Manual (Sign-off and Pay Run): the window opens Wednesday when the person clocks off
-// in ServiceTitan, or at 5 pm (whichever comes first), and closes Thursday at the time in Settings (2 pm today). Accept =
+// in ServiceTitan, or at 5 pm (whichever comes first), and closes Thursday at the time in Settings (9 am, when the office has
+// ticked everything off — Cody #17). Accept =
 // every line pays. Challenge = the challenged lines are held until the office replies, the rest pays. Not answered by the
 // close = hours, leave and money back still pay; every bonus rolls to the next pay day. Casuals don't sign.
 import { at, addDays } from "./dates.js";

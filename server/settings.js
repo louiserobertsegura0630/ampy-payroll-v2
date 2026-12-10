@@ -41,7 +41,9 @@ export const DEFAULTS = {
   leaveHoursFromServiceTitan: 7.6, // Kat (#5): a leave day is 7.6 h (the person's ordinary day), not ServiceTitan's 8
   christmasDaysPay: "annual-leave", // Kat (#4): shutdown days are annual leave (with loading), taken off the balance
   shutdownDays: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"], // ServiceTitan marks them "Public Holiday" — they are not
-  noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (the owner can pay it anyway, with a written reason)
+  noBalance: "unpaid", // no leave balance left → unpaid leave / unpaid sick leave (only the owner can pay it anyway — into a negative balance — with a written reason, Cody #21)
+  sickRunsOut: "annual-then-unpaid", // Cody (#21, 10 Dec): sick or carer's leave runs out → the rest comes from annual leave, then unpaid. Using annual leave needs
+  // the person's agreement (Fair Work), so each such day is flagged for Kat. "unpaid" = straight to unpaid sick leave (Kat #10)
   partBalance: "split", // Kat (#10): balance runs out part-way through a day → pay what's left, the rest unpaid
   leaveBalanceSource: "xero", // Kat (#10): Xero's balance is the real one; the app starts from it (person.leaveOpening) and must be checked against it
   payAnywayMinReason: 5, // Kat (#10): paying leave past the balance is only for exceptional cases, approved and written down
@@ -50,11 +52,24 @@ export const DEFAULTS = {
   salesPct: 5, installPct: 5, minJobSubtotal: 1000, holdDays: 30, // both jars need the job to be at least $1,000 before GST
   legacyBelowJob: 2000, legacyJobNumbers: ["2019"], // old system jobs never earn (number below 2000, plus #2019)
   membershipTargetDrop: 2.5, // a membership sold on the job lowers its profit target (and floor) by 2.5 points
-  membershipDropNeeds2AWeek: false, // Cody to decide (#16): today every membership job gets the drop
-  financeTargetDrop: "half-fee", // Cody to decide (#6): "half-fee" (half the plan's merchant fee) or "flat" (financeFlatDrop points).
+  membershipDropNeeds2AWeek: false, // Cody (#16, 10 Dec): every membership job gets the drop — if selling a membership could cost a tech bonus, they won't sell it
+  financeTargetDrop: "half-fee", // Cody (#6, 10 Dec): half the plan's merchant fee, so techs don't avoid finance and lose the job. "flat" = financeFlatDrop points.
   // Ed (#6): the fee itself stays in overhead (it goes into the rate we bill customers) — it is never a job cost
   financeFlatDrop: 2.5,
-  leaversEarn: "review", // Kat (#7): bonuses of people who left are HELD for review (not paid, not dropped) until Cody confirms the policy. false = earn nothing from the leaving date; true = earn as normal
+  // Cody (#6): the Customer Finance plans. A job carries its plan (job.financePlan) or its fee (job.financeFeePct).
+  financePlans: [
+    { key: "12-month", name: "12-month no-interest", feePct: 7 }, // the main one → target −3.5 points
+    { key: "6-month-hybrid-1", name: "6-month hybrid (plan 1)", feePct: 1.75 }, // → −0.875
+    { key: "6-month-hybrid-2", name: "6-month hybrid (plan 2)", feePct: 1.75 }, // → −0.875
+  ],
+  // Cody (#7, 10 Dec): leavers keep their bonuses. The final pay has their last week's hours and all their annual leave paid out;
+  // bonuses are paid as they come due on the weekly pays for the next 4 weeks after it, so recalls can be covered. Bonuses due later
+  // are held for review. Kat checks with an adviser or Fair Work first: if earned bonuses must go with the final pay, that's done instead.
+  leaversEarn: "4-weeks", // "review" = every bonus from the leaving date held (Kat #7); false = nothing from the leaving date; true = earn as normal
+  leaverBonusWeeks: 4,
+  leaverRuleCheckedByKat: false, // until Kat confirms (an adviser or Fair Work), every leaver's final pay is flagged for her
+  leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —
+  // none when dismissed for misconduct (person.leftFor "misconduct"). Sick leave is never paid out (the NES).
   labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged). Ed and Cody are finalising each tech's burden rate (#18)
   overtimeJobCost: "job", // Ed (#18): overtime is charged to the job it was worked on. "spread" = over all the week's job hours (his fallback); "none" = no overtime in job costs
   hireMinimum: 500, // hire of $500 or more goes on the job's true cost
@@ -67,6 +82,7 @@ export const DEFAULTS = {
     ot1: false, ot2: false, saturday1: false, saturday2: false, sunday: false, // overtime is not OTE
     holiday: true, // Kat (#24): a public holiday worked gets super
     leave: true, leaveLoading: true, publicHoliday: true, // paid leave, its loading and a public holiday not worked
+    leavePayout: false, // annual leave (and its loading) paid out on leaving is not OTE (ATO SGR 2009/2) — Kat to confirm
     allowances: { tool: true, industry: true, licence: true }, // Kat (#11, #23): super on all three, each with its own setting
     meals: false, // overtime meals: never
   },
@@ -90,12 +106,19 @@ export const DEFAULTS = {
   // scorecard (pays nothing)
   scoreGoals: { quotesAcceptedPct: 70, optionsPerQuote: 4, averageSale: 3000, profitPct: 65, recalls: 0, bookingRatePct: 90, membershipsPerWeek: 2 },
   scoreDefaultDays: 90,
-  // sign-off: opens Wednesday when the person clocks off (or at 5 pm), closes Thursday at the close time
+  // sign-off (Cody #17, 10 Dec): timesheets open at 5 pm Wednesday (or when the person clocks off, if earlier); reminder texts at 6, 8 and
+  // 9 pm to anyone who hasn't submitted; techs contact the office before the close if there's a problem; the office ticks everything off
+  // by 9 am Thursday. Times and wording are editable (Payroll.setReminders, logged).
   signOffOpensDay: 3, signOffOpensTime: "17:00",
-  signOffClosesTime: "05:30", // Kat (#17): everything must be ready for her by 9 am Thursday, so 2 pm was too late. 5:30 am (when the owner starts checking) until Cody confirms
-  remindersAt: ["20:00"], // reminder text: 8 pm Wednesday (the 7 am one was after the close)
+  signOffClosesTime: "09:00", // Cody (#17): the office ticks everything off by 9 am Thursday — unsigned bonuses roll at the close
+  remindersAt: ["18:00", "20:00", "21:00"], // Wednesday
+  // the texts: {payDay} {hours} {bonuses} {moneyBack} {closes} are filled in (either text can use any of them)
+  signOffTexts: {
+    open: "Your pay for {payDay} is ready: {hours} h, bonuses ${bonuses}, money back ${moneyBack}. Please check and submit by {closes} Thursday.",
+    reminder: "Reminder: please check and submit your pay for {payDay} by {closes} Thursday — unsubmitted bonuses roll to next week. Problem? Contact the office.",
+  },
   questionAnswerBy: "08:30", // the owner's question text: "please answer before 8:30 am" — leaves time before Kat starts at 9
-  sickCertBlockRollsBonuses: true, // Cody to decide (#21): a missing certificate blocks Sign, so bonuses roll. Wages and sick pay still pay on time
+  sickCertBlockRollsBonuses: true, // Cody (#21, 10 Dec): a missing certificate blocks Sign, so only the bonuses roll. Wages and sick pay still pay on time; an admin can waive the certificate for one case
   extraPayMinReason: 5,
   // tax: a rough weekly estimate for Tax Holding only — payslips use Xero's real figure
   taxBrackets: [[350, 0], [700, 0.19], [1800, 0.325], [Infinity, 0.37]],
@@ -111,7 +134,7 @@ export function loadSettings(file = new URL("./settings.local.json", import.meta
 /** Settings over settings: nested groups (targets, weights, allowances …) merge key by key. */
 export function mergeSettings(base, over = {}) {
   const out = { ...base, ...over };
-  for (const k of ["profitTargets", "rankWeights", "allowances", "saturday", "sunday", "officeSaturdayMorning", "scoreGoals", "adultApprentice"]) out[k] = { ...base[k], ...(over[k] || {}) };
+  for (const k of ["profitTargets", "rankWeights", "allowances", "saturday", "sunday", "officeSaturdayMorning", "scoreGoals", "adultApprentice", "signOffTexts"]) out[k] = { ...base[k], ...(over[k] || {}) };
   out.meals = { tech: { ...base.meals.tech, ...(over.meals?.tech || {}) }, office: { ...base.meals.office, ...(over.meals?.office || {}) } };
   out.spans = { tech: { ...base.spans?.tech, ...(over.spans?.tech || {}) }, office: { ...base.spans?.office, ...(over.spans?.office || {}) } };
   out.awards = Object.fromEntries([...new Set([...Object.keys(base.awards || {}), ...Object.keys(over.awards || {})])].map((k) => [k, { ...base.awards?.[k], ...(over.awards?.[k] || {}) }]));

@@ -14,13 +14,14 @@
 //     is flagged for Cody to confirm.
 import { round2, dayOf } from "./dates.js";
 import { weekHours, payRate, allowanceLines, mealLines, awardOf } from "./hours.js";
-import { leaveLines, leaveLedger, publicHolidayLines, leaveDays } from "./leave.js";
-import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld } from "./bonus.js";
+import { leaveLines, leaveLedger, publicHolidayLines, leaveDays, leavePayout } from "./leave.js";
+import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld, lastLeaverPayDay } from "./bonus.js";
 import { applySignOff } from "./signoff.js";
 import { taxEstimate } from "./tax.js";
 
 import { weekDaysOf } from "./weekdays.js";
 import { withLabour } from "./labour.js";
+import { saleLinkOf } from "./salelink.js";
 export { weekDaysOf };
 
 export const BONUS_KINDS = ["sales", "install", "review", "membership", "booking"];
@@ -36,15 +37,18 @@ export function receiptCostByJob(receipts = []) {
 }
 
 /** Every bonus line in the company with the pay day it is due, keyed by sourceRef "<jobId>:<personId>:<kind>". */
-export function bonusBook({ jobs, people, reviews, memberships, bookings, receipts = [], timesheets = [], settings: s }) {
+export function bonusBook({ jobs, people, reviews, memberships, bookings, receipts = [], timesheets = [], estimates = [], settings: s }) {
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
   const extra = receiptCostByJob(receipts);
   const due = [], held = [], missed = [], results = {};
-  for (const job0 of jobs) {
+  for (const jobIn of jobs) {
+    // Cody #20: an install made from a sold estimate on a sale job takes its seller from that estimate when it has none of its own
+    const link = saleLinkOf(jobIn, { estimates, jobs });
+    const job0 = link ? { ...jobIn, soldById: jobIn.soldById ?? link.soldById ?? null, saleJobNumber: link.saleJobNumber } : jobIn;
     const { job, labour } = withLabour(job0, timesheets, peopleById, s); // a job with `materials` gets its true cost (labour at burden, with overtime) worked out
     const r = jobBonus(job, peopleById, s, extra[job.number] || 0);
     if (labour?.noBurdenRate.length) r.flags.push({ kind: "no-burden-rate", text: `No burden rate yet for ${labour.noBurdenRate.map((id) => peopleById[id]?.name ?? id).join(", ")} — pay rate used` });
-    results[job.id] = { ...r, receiptCost: extra[job.number] || 0, labour };
+    results[job.id] = { ...r, receiptCost: extra[job.number] || 0, labour, saleLink: link };
     const catchUp = Boolean(s.firstPayDay && r.payDay && r.payDay < s.firstPayDay);
     for (const l of r.lines) due.push({ ...l, ref: `${job.id}:${l.personId}:${l.kind}`, jobId: job.id, jobNumber: job.number, payDay: r.payDay, status: r.status, ...(catchUp ? { catchUp: true, note: `Catch-up — was due ${r.payDay} (before the first pay day ${s.firstPayDay}) · ${l.note}` } : {}) });
     for (const m of r.missed) missed.push({ ...m, jobId: job.id, jobNumber: job.number });
@@ -56,11 +60,12 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   }
   for (const m of memberships) { const l = membershipLine(m, s, peopleById); if (l) due.push({ ...l, ref: `membership:${m.id}`, payDay: m.payDay, status: "paid" }); }
   for (const l of bookingLines(bookings, s, peopleById)) { const b = bookings.find((x) => x.id === l.bookingId); due.push({ ...l, ref: `booking:${b.id}`, payDay: b.payDay, status: "paid" }); }
-  // Kat #7: a leaver's bonuses from the leaving date are held for review — not paid, not dropped — until Cody confirms
+  // a leaver's bonuses held for review — not paid, not dropped: all of them from the leaving date ("review", Kat #7), or those due
+  // after the 4th weekly pay after the final pay ("4-weeks", Cody #7)
   for (let i = due.length - 1; i >= 0; i--) {
     const l = due[i], p = peopleById[l.personId];
     if (!leaverHeld(p, l.payDay, s)) continue;
-    held.push({ personId: l.personId, ref: l.ref, kind: l.kind, pay: l.pay, superAmount: l.superAmount, jobId: l.jobId ?? null, jobNumber: l.jobNumber ?? null, payDay: l.payDay, leaver: true, reason: `Left on ${p.leftOn} — held until Cody confirms what leavers get (Kat #7)` });
+    held.push({ personId: l.personId, ref: l.ref, kind: l.kind, pay: l.pay, superAmount: l.superAmount, jobId: l.jobId ?? null, jobNumber: l.jobNumber ?? null, payDay: l.payDay, leaver: true, reason: s.leaversEarn === "review" ? `Left on ${p.leftOn} — held until Cody confirms what leavers get (Kat #7)` : `Left on ${p.leftOn} — due after ${lastLeaverPayDay(p, s)}, the last pay leavers' bonuses go on (Cody #7): held for review` });
     due.splice(i, 1);
   }
   return { due, held, missed, results };
@@ -84,14 +89,15 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
   const fullLeaveDays = new Set(leave.filter((r) => r.state === "approved" && r.kind === "annual" && !r.partDay).flatMap((r) => leaveDays(r, s).map((d) => d.day)));
   const rows = timesheets.filter((t) => !fullLeaveDays.has(dayOf(t.from)));
   const ledger = leaveLedger({ person, requests: leave, settings: s });
-  const lv0 = leaveLines({ requests: leave, weekDays: days, rate, certs, ledger: ledger?.paid ?? null, settings: s });
+  const lv0 = leaveLines({ requests: leave, weekDays: days, rate, certs, ledger: ledger?.paid ?? null, fromAnnual: ledger?.fromAnnual ?? {}, settings: s });
   const first = weekHours({ rows, fixes, days, rate, settings: s, person });
   const workedByDay = Object.fromEntries(first.days.map((d) => [d.day, d.paid]));
   const ph = publicHolidayLines({ person, weekDays: days, workedByDay, rate, settings: s });
   const leaveByDay = { ...lv0.countByDay };
   for (const l of ph.filter((x) => x.hours > 0)) leaveByDay[l.day] = round2((leaveByDay[l.day] || 0) + l.hours);
   const wages = weekHours({ rows, fixes, days, rate, settings: s, person, leaveByDay });
-  const lv = { ...lv0, lines: [...lv0.lines, ...ph], total: round2(lv0.total + ph.reduce((a, l) => a + l.amount, 0)) };
+  const payout = person.offPayroll ? null : leavePayout({ person, week, requests: leave, rate, award, settings: s }); // Cody #7: leaving → annual leave paid out
+  const lv = { ...lv0, lines: [...lv0.lines, ...ph, ...(payout?.lines ?? [])], total: round2(lv0.total + ph.reduce((a, l) => a + l.amount, 0) + (payout?.amount ?? 0)) };
   const paidLeaveHours = round2(lv.lines.filter((l) => ["leave", "public-holiday"].includes(l.kind) && l.amount > 0).reduce((a, l) => a + l.hours, 0));
   const allowances = person.offPayroll ? [] : allowanceLines({ person, wages, settings: s, weekStart: week.start, paidLeaveHours });
   const meals = person.offPayroll ? [] : mealLines({ person, wages, waived: waivedMeals, settings: s });
@@ -111,7 +117,7 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
   const superBase = person.offPayroll ? 0 : round2(
     Object.entries(wages.pay).reduce((a, [k, v]) => a + (so[k] ? v : 0), 0) // ordinary hours only — overtime is not OTE
     + allowances.reduce((a, l) => a + (l.superable ?? l.amount), 0)
-    + lv.lines.reduce((a, l) => a + ((l.kind === "leave" && so.leave) || (l.kind === "leave-loading" && so.leaveLoading) || (l.kind === "public-holiday" && so.publicHoliday) ? l.amount : 0), 0)
+    + lv.lines.reduce((a, l) => a + ((l.kind === "leave" && so.leave) || (l.kind === "leave-loading" && so.leaveLoading) || (l.kind === "public-holiday" && so.publicHoliday) || (l.kind.startsWith("leave-payout") && so.leavePayout) ? l.amount : 0), 0)
     + (so.meals ? mealTotal : 0));
   const superWage = round2(superBase * s.superRatePct / 100);
   const superBonus = round2(paid.reduce((a, l) => a + (l.superAmount || 0), 0));
@@ -123,6 +129,10 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
     ...lv0.lines.filter((l) => l.note === "No leave balance left").map((l) => (l.shutdown
       ? { kind: "shutdown-short", day: l.day, text: `Shutdown ${l.day} — not enough annual leave (${l.hours} h unpaid). Kat to sort out under the Award (Kat #4)` }
       : { kind: "leave-unpaid", day: l.day, text: `${l.label} — no balance left` })),
+    ...lv0.lines.filter((l) => l.fromSick && l.kind === "leave").map((l) => ({ kind: "sick-from-annual", day: l.day, text: `${l.day}: no sick leave left — ${l.hours} h paid from annual leave (Cody #21). The person has to agree to use annual leave (Fair Work): Kat to check` })),
+    ...(payout ? [{ kind: "leaver-final-pay", text: `Leaving ${person.leftOn}: final pay = this week's hours${payout.hours > 0 ? ` + ${payout.hours} h annual leave paid out ($${payout.amount.toFixed(2)} with loading)` : ""}. Check the annual leave balance against Xero's${s.leaversEarn === "4-weeks" ? `. Bonuses are paid as they come due until ${lastLeaverPayDay(person, s)} (Cody #7)${s.leaverRuleCheckedByKat ? "" : " — Kat to check with an adviser or Fair Work that earned bonuses can wait"}` : ""}` }] : []),
+    ...(payout?.noOpening ? [{ kind: "leaver-payout-unknown", text: "No opening leave balance in the app — enter the annual leave payout from Xero's balance by hand" }] : []),
+    ...(payout?.negative ? [{ kind: "leaver-negative-leave", text: `Leaving with ${payout.hours} h of annual leave (negative balance) — Kat to sort out; a deduction needs the person's written agreement` }] : []),
     ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${award === "clerks" ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),
     ...(person0.employmentType === "contractor" && person0.superApplies == null ? [{ kind: "contractor-super", text: "Super not set for this contractor — Kat to tick whether super applies (Kat #3)" }] : []),
     ...book.held.filter((h) => h.leaver && h.personId === person.id && h.payDay <= week.payDay).map((h) => ({ kind: "leaver-bonus-held", text: `${h.kind} bonus $${Number(h.pay || 0).toFixed(2)}${h.jobNumber ? ` (job ${h.jobNumber})` : ""} held — ${h.reason}` })),
@@ -166,10 +176,10 @@ export function xeroRows(weeks) {
   return weeks.map((w) => {
     const b = w.wages.buckets, leaveH = (kind) => round2(w.leave.lines.filter((l) => (kind === "public-holiday" ? l.kind === "public-holiday" : l.kind === "leave" && l.leaveKind === kind)).reduce((a, l) => a + l.hours, 0));
     return { name: w.name, group: w.group, ordinary: b.ordinary, ot1: b.ot1, ot2: b.ot2, saturday: round2(b.saturday1 + b.saturday2), sunday: b.sunday, holiday: b.holiday, officeSaturday: b.officeSaturday,
-      wages: w.wages.total, allowances: w.allowanceTotal ?? 0, meals: w.mealTotal ?? 0, annualH: leaveH("annual"), sickH: round2(leaveH("sick") + leaveH("carers")), publicHolidayH: leaveH("public-holiday"),
+      wages: w.wages.total, allowances: w.allowanceTotal ?? 0, meals: w.mealTotal ?? 0, annualH: leaveH("annual"), annualPaidOutH: round2(w.leave.lines.filter((l) => l.kind === "leave-payout").reduce((a, l) => a + l.hours, 0)), sickH: round2(leaveH("sick") + leaveH("carers")), publicHolidayH: leaveH("public-holiday"),
       leave: w.leave.total, bonuses: w.bonuses, extraPay: w.extraPay ?? 0, superInBonuses: w.superBonus, moneyBack: w.moneyBack, adjustments: w.adjustments, total: w.total,
       needsInfo: (w.problems || []).filter((p) => ["no pay rate", "apprentice-rate"].includes(p.kind)).map((p) => p.text) };
   });
 }
-export const xeroCsv = (rows) => ["Name,Ordinary h,OT 1.5x h,OT 2x h,Saturday h,Sunday h,Public holiday worked h,Office Sat 1.25x h,Wages,Allowances,Overtime meals,Annual leave h,Sick/carer's h,Public holiday h,Leave $,Bonuses (super inside),Extra Pay (super inside),Super in bonuses,Money back (Xero bill),Adjustments,Total before tax,Needs info",
-  ...rows.map((r) => [JSON.stringify(r.name), r.ordinary, r.ot1, r.ot2, r.saturday, r.sunday, r.holiday, r.officeSaturday, r.wages, r.allowances, r.meals, r.annualH, r.sickH, r.publicHolidayH, r.leave, r.bonuses, r.extraPay, r.superInBonuses, r.moneyBack, r.adjustments, r.total, JSON.stringify(r.needsInfo.join("; "))].join(","))].join("\n");
+export const xeroCsv = (rows) => ["Name,Ordinary h,OT 1.5x h,OT 2x h,Saturday h,Sunday h,Public holiday worked h,Office Sat 1.25x h,Wages,Allowances,Overtime meals,Annual leave h,Annual leave paid out h,Sick/carer's h,Public holiday h,Leave $,Bonuses (super inside),Extra Pay (super inside),Super in bonuses,Money back (Xero bill),Adjustments,Total before tax,Needs info",
+  ...rows.map((r) => [JSON.stringify(r.name), r.ordinary, r.ot1, r.ot2, r.saturday, r.sunday, r.holiday, r.officeSaturday, r.wages, r.allowances, r.meals, r.annualH, r.annualPaidOutH, r.sickH, r.publicHolidayH, r.leave, r.bonuses, r.extraPay, r.superInBonuses, r.moneyBack, r.adjustments, r.total, JSON.stringify(r.needsInfo.join("; "))].join(","))].join("\n");

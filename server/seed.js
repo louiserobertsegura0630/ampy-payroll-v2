@@ -1,6 +1,6 @@
 // Ampy Test Co — a MADE-UP company for the prototype and its tests. Nobody here is real. Week Thu 26 Nov – Wed 2 Dec 2026,
 // paid Thu 3 Dec. Figures are chosen so the hand-written expected answers in test/ are easy to check by hand.
-export const TODAY = "2026-12-02T18:00"; // Wednesday 6 pm — the sign-off window is open (it opens at clock-off or 5 pm, closes Thu 2 pm)
+export const TODAY = "2026-12-02T18:00"; // Wednesday 6 pm — the sign-off window is open (it opens at clock-off or 5 pm, closes Thu 9 am, Cody #17)
 
 export function seed(store) {
   const who = "seed";

@@ -24,6 +24,7 @@ export class Payroll {
 
   // ---- who may do what (pretend auth: the x-user header)
   mustBeOffice(user) { if (!user?.isAdmin) throw err(403, "Only the office can do that"); }
+  mustBeOwner(user) { if (!user?.isOwner) throw err(403, "Only the owner can approve that"); } // Cody #21: negative leave only when he approves it
   mustBeSelfOrOffice(user, personId) { if (!user?.isAdmin && user?.id !== personId) throw err(403, "You can only see your own"); }
 
   // ---- the book of every bonus, with what's already paid
@@ -33,7 +34,7 @@ export class Payroll {
     for (const p of st.all("people")) { if (personId && p.id !== personId) continue; out.push(...closeOpenDays({ rows: st.find("timesheets", (t) => t.personId === p.id), now: this.now(), person: p, settings: this.s }).rows); }
     return out;
   }
-  book() { const s = this.store; return bonusBook({ jobs: s.all("jobs"), people: s.all("people"), reviews: s.all("reviews"), memberships: s.all("memberships"), bookings: s.all("bookings"), receipts: s.all("receipts"), timesheets: this.sheets(), settings: this.s }); }
+  book() { const s = this.store; return bonusBook({ jobs: s.all("jobs"), people: s.all("people"), reviews: s.all("reviews"), memberships: s.all("memberships"), bookings: s.all("bookings"), receipts: s.all("receipts"), estimates: s.all("estimates") ?? [], timesheets: this.sheets(), settings: this.s }); }
   paidRefs() { const approved = new Set(this.store.find("payRuns", (r) => r.state !== "draft").map((r) => r.id)); return new Set(this.store.find("payLines", (l) => approved.has(l.runId)).map((l) => l.ref)); }
   certsFor(personId) { return this.store.find("hourFixes", (f) => f.personId === personId && f.kind === "certificate").map((f) => f.day); }
   /** The person's Wednesday clock-out (opens their sign-off early), or null. */
@@ -175,11 +176,12 @@ export class Payroll {
 
   /** Sick certificate: the person uploads it (or the office files it) → that day no longer blocks Sign. */
   addCertificate(user, personId, { day, file = null }) { this.mustBeSelfOrOffice(user, personId); if (!day) throw err(400, "Which day?"); return this.store.insert("hourFixes", { personId, day, kind: "certificate", file, state: "filed" }, user.id); }
-  /** The owner accepts a sick day without a certificate → Sign works again; pay doesn't change. */
-  waiveCertificate(user, personId, { day, reason = "" }) { this.mustBeOffice(user); return this.store.insert("hourFixes", { personId, day, kind: "certificate", waived: true, reason: reason || "Accepted without a certificate", state: "accepted" }, user.id); }
+  /** An admin (or the owner) waives the certificate for one sick day → nothing is held and Sign works again; pay doesn't change (Cody #21). */
+  waiveCertificate(user, personId, { day, reason = "" }) { if (!user?.isOwner) this.mustBeOffice(user); return this.store.insert("hourFixes", { personId, day, kind: "certificate", waived: true, reason: reason || "Accepted without a certificate", state: "accepted" }, user.id); }
   /** The owner pays a leave request even though the balance has run out (or stops that). Kat #10: exceptional only, so a written reason. */
+  /** Cody #21: let a person go into negative sick or annual leave — only the owner approves it, with a written reason (kept with who). */
   setLeavePaid(user, leaveId, { payAnyway = true, reason = "" } = {}) {
-    this.mustBeOffice(user); const l = this.store.get("leave", leaveId); if (!l) throw err(404, "Leave not found");
+    this.mustBeOwner(user); const l = this.store.get("leave", leaveId); if (!l) throw err(404, "Leave not found");
     if (payAnyway && String(reason).trim().length < this.s.payAnywayMinReason) throw err(400, "Write why this leave is paid past the balance (it's kept on record)");
     return this.store.update("leave", leaveId, { payAnyway: Boolean(payAnyway), payAnywayReason: payAnyway ? String(reason).trim() : null, payAnywayBy: payAnyway ? user.id : null }, user.id);
   }
@@ -206,17 +208,38 @@ export class Payroll {
     if (String(answer).trim().length < 2) throw err(400, "Write an answer"); return this.store.update("questions", questionId, { state: "answered", answer: answer.trim(), answeredAt: this.now() }, user.id);
   }
 
-  // ---- texts: sign-off open (hours, bonus, money back), a reminder at 8 pm Wednesday to anyone not signed (the close is before Kat starts at 9 am)
+  // ---- texts (Cody #17): sign-off opens at 5 pm Wednesday (hours, bonus, money back); reminders at 6, 8 and 9 pm to anyone who
+  // hasn't submitted. The times and the wording are settings the office can edit (setReminders).
   sendReminders(user, { kind = "reminder" } = {}) {
     this.mustBeOffice(user); const week = this.weekFor(this.runPayDay()), out = [];
     for (const p of this.staff()) {
       const w = this.myWeek(p.id, week.payDay);
       if (["accepted", "challenged", "not-needed", "not-answered"].includes(w.signState)) continue;
-      const text = kind === "open" ? `Your pay for ${week.payDay} is ready: ${w.wages.hours} h, bonuses $${w.bonuses.toFixed(2)}, money back $${w.moneyBack.toFixed(2)}. Please check and sign by ${clock12(this.s.signOffClosesTime)} Thursday.`
-        : `Reminder: please check and sign your pay for ${week.payDay} by ${clock12(this.s.signOffClosesTime)} Thursday — unsigned bonuses roll to next week.`;
+      const text = fillText(this.s.signOffTexts?.[kind === "open" ? "open" : "reminder"] ?? "", { payDay: week.payDay, hours: w.wages.hours, bonuses: w.bonuses.toFixed(2), moneyBack: w.moneyBack.toFixed(2), closes: clock12(this.s.signOffClosesTime) });
       this.message(p.id, kind === "open" ? "sign-off-open" : "reminder", text); out.push(p.id);
     }
     return { sent: out.length, to: out };
+  }
+
+  /** Cody #17: the office edits the sign-off times and the text wording. Every change is logged with before and after. */
+  setReminders(user, { opensTime, closesTime, remindersAt, texts } = {}) {
+    if (!user?.isOwner) this.mustBeOffice(user);
+    const hhmm = (v, what) => { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v))) throw err(400, `${what}: use a 24-hour time like 18:00`); return String(v); };
+    const before = { opensTime: this.s.signOffOpensTime, closesTime: this.s.signOffClosesTime, remindersAt: [...this.s.remindersAt], texts: { ...this.s.signOffTexts } };
+    const after = { ...before, texts: { ...before.texts } };
+    if (opensTime != null) after.opensTime = hhmm(opensTime, "Opens");
+    if (closesTime != null) after.closesTime = hhmm(closesTime, "Closes");
+    if (remindersAt != null) after.remindersAt = [...new Set(remindersAt.map((x) => hhmm(x, "Reminder")))].sort();
+    if (after.remindersAt.some((x) => x < after.opensTime)) throw err(400, `Reminders go after sign-off opens (${after.opensTime})`);
+    for (const [k, v] of Object.entries(texts || {})) {
+      if (!(k in TEXT_FIELDS)) throw err(400, `Unknown text: ${k}`);
+      const words = String(v ?? "").trim(), bad = [...words.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((f) => !TEXT_FIELDS[k].includes(f));
+      if (words.length < 10) throw err(400, `Write the ${k} text`);
+      if (bad.length) throw err(400, `The ${k} text can only fill in ${TEXT_FIELDS[k].map((f) => `{${f}}`).join(" ")} — not {${bad[0]}}`);
+      after.texts[k] = words;
+    }
+    Object.assign(this.s, { signOffOpensTime: after.opensTime, signOffClosesTime: after.closesTime, remindersAt: after.remindersAt, signOffTexts: after.texts });
+    this.store.insert("settingsLog", { key: "signOffTexts", before, after }, user.id); return after;
   }
 
   // ---- trade targets: the owner edits each trade's profit target (logged, never silently changed)
@@ -379,6 +402,9 @@ export class Payroll {
 
 export function err(status, message) { const e = new Error(message); e.status = status; return e; }
 /** "09:00" → "9 am", "14:00" → "2 pm", "20:30" → "8:30 pm". */
+/** Fill {field} in a text. */
+export const fillText = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+const TEXT_FIELD_NAMES = ["payDay", "hours", "bonuses", "moneyBack", "closes"], TEXT_FIELDS = { open: TEXT_FIELD_NAMES, reminder: TEXT_FIELD_NAMES };
 export const clock12 = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h >= 12 ? "pm" : "am"}`; };
 /** Pay Run filter: totals for office and technicians. */
 function groupTotals(weeks) {
