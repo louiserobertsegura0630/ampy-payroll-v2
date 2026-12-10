@@ -78,7 +78,7 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 | #15 Overtime meals | Not weekdays only | `meals.tech.weekends` |
 | #17 Close time | Must be ready by 9 am Thursday | `signOffClosesTime` "05:30" (Cody to confirm) |
 
-## Kat's and Ed's answers (9 Dec 2026) — now in the settings
+## Kat's and Ed's answers (9–10 Dec 2026) — now in the settings
 
 | Question | Answer | Setting |
 |---|---|---|
@@ -88,6 +88,8 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 | #26 Which Award? | Plumbers: Plumbing and Fire Sprinklers Award (MA000036). Air conditioning techs: Cody to confirm when they start. Add all three Awards and pick one per person | `awards`, `awardToConfirm`, person `award` |
 | #6 Finance fee a job cost? (Ed) | No — it stays in overhead and goes into the rate we bill customers | — (never a job cost) |
 | #18 Overtime in job costs (Ed) | Charge it to the job it was worked on (spread over the week only if that can't be done) | `overtimeJobCost` "job" |
+| Xero (Ed, 9 Dec) | Job costs (burden rate, overtime on the job) are for project costing and bonuses only. Xero gets only the actual pay, from the Xero sheet Kat enters. The app posts nothing to Xero | — (no Xero connection) |
+| Labour absorption variance (Ed, 10 Dec) | Yes: a weekly report — hours charged to jobs vs hours paid, and labour charged to jobs at the burden rate vs actual pay, with the variance in hours and in dollars, for the efficiency KPI and Ed's recon and entries | — (not built yet, see Still open) |
 
 ## Still open — settings with today's value
 
@@ -105,5 +107,6 @@ tested in `test/kat.test.mjs` plus the "Kat #…" scenarios. Kat's second answer
 | #22 Hours sold vs hours installed: now or later? | — | Not built | Cody (and Ed) |
 | Air conditioning techs: which Award? (The Plumbing Award's coverage, clause 4.2(a), names "heating, airconditioning or ventilation plumbing") | person `award`, `awardToConfirm` | Electrical, flagged | Cody (then Kat) |
 | Plumbing Award rules: 8 h days with a rostered day off every 4 weeks or another agreed arrangement (clauses 15.2, 15.4), its rates (18.1) and allowances (21) — build when the first plumber starts | `awards.plumbing.built` | Not built: paid by hand, flagged | Kat |
+| Labour absorption report: for the dollar variance, what counts as actual pay — wages only, or also leave, super and bonuses (the app has no payroll tax or WorkCover)? Do leave and public holidays count as hours paid? Also needs the final burden rates (#18) | — | Not built | Ed |
 
-**Not built yet:** the time allowance (hours sold vs hours installed — waiting on Cody's exact sum), how a sale visit is linked to its install in ServiceTitan, ServiceTitan / Xero / hub connections (this backend reads its own tables), texts and emails actually sending, receipts app / phone widget, van GPS and the burden rate calculator (later).
+**Not built yet:** the labour absorption report (Ed said yes on 10 Dec — waiting on what counts as actual pay), the time allowance (hours sold vs hours installed — waiting on Cody's exact sum), how a sale visit is linked to its install in ServiceTitan, ServiceTitan / Xero / hub connections (this backend reads its own tables), texts and emails actually sending, receipts app / phone widget, van GPS and the burden rate calculator (later).
