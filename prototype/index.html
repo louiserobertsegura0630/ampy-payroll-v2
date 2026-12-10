@@ -333,7 +333,17 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
 <script>
 (function () {
   // ---------- made-up data (nobody real) ----------
-  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec", closes: "Thu 5:30 am", opens: "when you clock off Wednesday, or 5 pm" };
+  const WEEK = { start: "Thu 26 Nov", end: "Wed 2 Dec", payDay: "Thu 3 Dec" };
+  // Sign-off times come from Settings › Sign-Off Times (Cody, 10 Dec: changeable without code) — live: the backend's settings
+  const SIGN_DEFAULT = { opens: "17:00", closes: "09:00", reminders: ["18:00", "20:00", "21:00"], texts: {
+    open: "Your pay for {payDay} is ready: {hours} h, bonuses ${bonuses}, money back ${moneyBack}. Please check and submit by {closes} Thursday.",
+    reminder: "Reminder: please check and submit your pay for {payDay} by {closes} Thursday — unsubmitted bonuses roll to next week. Problem? Contact the office." } };
+  const SIGN = () => (API.live && API.settings && API.settings.signOffClosesTime
+    ? { opens: API.settings.signOffOpensTime, closes: API.settings.signOffClosesTime, reminders: API.settings.remindersAt || [], texts: API.settings.signOffTexts || {} }
+    : { ...SIGN_DEFAULT, ...(S.signOff || {}) });
+  const clock12 = (t) => { const [h, m] = String(t).split(":").map(Number); const ap = h >= 12 ? "pm" : "am", h12 = h % 12 || 12; return m ? `${h12}:${String(m).padStart(2, "0")} ${ap}` : `${h12} ${ap}`; };
+  Object.defineProperty(WEEK, "closes", { get: () => `Thu ${clock12(SIGN().closes)}` });
+  Object.defineProperty(WEEK, "opens", { get: () => `when you clock off Wednesday, or ${clock12(SIGN().opens)}` });
   const DAYS = ["Thu 26 Nov", "Fri 27 Nov", "Sat 28 Nov", "Sun 29 Nov", "Mon 30 Nov", "Tue 1 Dec", "Wed 2 Dec"];
   // bonuses = job lines "to you" (super already taken out of the pot); reviews = how many Google reviews ($30 pot → $26.79 + super)
   const mk = (id, name, role, rate, hours, bonuses, moneyBack, reviews, extra = {}) => ({ id, name, role, rate, hours, bonuses, moneyBack, reviews, group: "tech", allowances: [], leave: [], ...extra });
@@ -1034,17 +1044,34 @@ h2 { font-size: var(--t-lg); font-weight: 700; }
   // ---------- office: Settings (trade targets) ----------
   const TRADES = ["Electrical", "Plumbing", "HVAC", "Solar"];
   function pageSettings() {
-    const t = TARGETS();
+    const t = TARGETS(), sg = SIGN();
     const v = el(`<div style="display:flex;flex-direction:column;gap:16px">
       <section class="card"><h2>Trade Targets</h2><p class="mute">The profit after bonus each trade needs for a full bonus. The floor is 10 points under it — at or under the floor the bonus is $0. Scorecards use the same target.</p>
         <div class="form" style="margin-top:12px"><div class="targets">${TRADES.map((k) => `<label>${k} (%)<input type="number" inputmode="decimal" data-trade="${k}" value="${t[k] ?? ""}" min="1" max="99" step="0.5"><span class="mute xs" data-floor="${k}">Floor ${t[k] != null ? r2(t[k] - 10) + "%" : "—"}</span></label>`).join("")}</div>
         <div class="actions" style="margin:0;align-items:center"><button type="button" class="btn primary" id="saveT">${I.check} Save targets</button><span class="mute xs">Every change is logged with who and when.</span></div></div></section>
-      <section class="card"><h2>Sign-Off Times</h2><div class="lines" style="margin-top:6px"><div class="l"><span>Opens</span><b>${WEEK.opens[0].toUpperCase() + WEEK.opens.slice(1)}</b></div><div class="l"><span>Closes</span><b>${WEEK.closes}</b></div><div class="l"><span>Questions answered by</span><b>Thu 8:30 am</b></div><div class="l"><span>Pay day</span><b>Thursday</b></div></div></section></div>`);
+      <section class="card"><h2>Sign-Off Times</h2><p class="mute">When techs can check and submit their week, and when the reminder texts go out. Change them here, no code needed (Cody, 10 Dec). Pay day stays Thursday.</p>
+        <div class="form" style="margin-top:12px"><div class="targets"><label>Opens Wednesday<input type="time" id="soOpen" value="${esc(sg.opens)}"></label><label>Closes Thursday<input type="time" id="soClose" value="${esc(sg.closes)}"></label></div>
+        <label>Reminder texts on Wednesday<input id="soRem" value="${esc(sg.reminders.join(", "))}"><span class="mute xs">24-hour times after sign-off opens, with commas between them, e.g. 18:00, 20:00, 21:00</span></label>
+        <label>First text<textarea id="soTextOpen" rows="3">${esc(sg.texts.open || "")}</textarea></label>
+        <label>Reminder text<textarea id="soTextRem" rows="3">${esc(sg.texts.reminder || "")}</textarea></label>
+        <span class="mute xs">Both texts can fill in {payDay} {hours} {bonuses} {moneyBack} {closes}.</span>
+        <div class="actions" style="margin:0;align-items:center"><button type="button" class="btn primary" id="saveS">${I.check} Save sign-off times</button><span class="mute xs">Every change is logged with who and when.</span></div></div></section></div>`);
     v.querySelectorAll("[data-trade]").forEach((i) => (i.oninput = () => { const n = Number(i.value); v.querySelector(`[data-floor="${i.dataset.trade}"]`).textContent = n > 0 ? `Floor ${r2(n - 10)}%` : "Floor —"; }));
     v.querySelector("#saveT").onclick = () => {
       const targets = {}; for (const i of v.querySelectorAll("[data-trade]")) { const n = Number(i.value); if (!(n > 0 && n < 100)) return toast(`${i.dataset.trade}: pick a target between 1 and 99%`); targets[i.dataset.trade] = n; }
       if (API.live) return act("/api/settings/targets", { targets }, "Trade targets saved");
       S.targets = { ...S.targets, ...targets }; save(); toast("Trade targets saved"); render();
+    };
+    v.querySelector("#saveS").onclick = () => {
+      const val = (id) => v.querySelector(id).value.trim(), ok = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+      const opens = val("#soOpen"), closes = val("#soClose"), reminders = [...new Set(val("#soRem").split(",").map((x) => x.trim()).filter(Boolean))].sort();
+      const texts = { open: val("#soTextOpen"), reminder: val("#soTextRem") };
+      if (!ok(opens) || !ok(closes)) return toast("Use a 24-hour time like 17:00");
+      if (reminders.some((x) => !ok(x))) return toast("Reminder times: use 24-hour times like 18:00");
+      if (reminders.some((x) => x < opens)) return toast(`Reminders go after sign-off opens (${opens})`);
+      for (const [k, words] of Object.entries(texts)) { if (words.length < 10) return toast(`Write the ${k === "open" ? "first" : "reminder"} text`); const bad = [...words.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).find((f) => !["payDay", "hours", "bonuses", "moneyBack", "closes"].includes(f)); if (bad) return toast(`The texts can only fill in {payDay} {hours} {bonuses} {moneyBack} {closes} — not {${bad}}`); }
+      if (API.live) return act("/api/settings/reminders", { opensTime: opens, closesTime: closes, remindersAt: reminders, texts }, "Sign-off times saved").then(async (done) => { if (done) { API.settings = await api("/api/settings"); render(); } });
+      S.signOff = { opens, closes, reminders, texts }; save(); toast("Sign-off times saved"); render();
     };
     return [v];
   }

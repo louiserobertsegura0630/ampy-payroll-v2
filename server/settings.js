@@ -78,6 +78,8 @@ export const DEFAULTS = {
   leaverRuleCheckedByKat: true, // Kat (10 Dec): final pay within 7 days of leaving
   leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —
   // none when dismissed for misconduct (person.leftFor "misconduct"). Sick leave is never paid out (the NES).
+  timeAllowance: "pay-gap", // Cody (#19, 10 Dec): option A — paid 20% less than the top tech → 20% more time (10 h sold → 12 h). "same-cost" = option B (12.5 h)
+  timeAllowanceTopRate: null, // null = the highest pay rate among techs still here
   labourOnCostPct: 0, // only used when a person has no burden rate yet (then labour = rate × (1 + on-cost %), flagged). Ed and Cody are finalising each tech's burden rate (#18)
   overtimeJobCost: "job", // Ed (#18): overtime is charged to the job it was worked on. "spread" = over all the week's job hours (his fallback); "none" = no overtime in job costs
   hireMinimum: 500, // hire of $500 or more goes on the job's true cost
@@ -121,7 +123,8 @@ export const DEFAULTS = {
   // 9 pm to anyone who hasn't submitted; techs contact the office before the close if there's a problem; the office ticks everything off
   // by 9 am Thursday. Times and wording are editable (Payroll.setReminders, logged).
   signOffOpensDay: 3, signOffOpensTime: "17:00",
-  signOffClosesTime: "09:00", // Cody (#17): the office ticks everything off by 9 am Thursday — unsigned bonuses roll at the close
+  signOffClosesTime: "09:00", // Cody (#17): the office ticks everything off by 9 am Thursday — unsigned bonuses roll at the close. Cody (10 Dec):
+  // happy with 9 am, and it must be changeable without code — the office or the owner changes it on Settings › Sign-Off Times
   remindersAt: ["18:00", "20:00", "21:00"], // Wednesday
   // the texts: {payDay} {hours} {bonuses} {moneyBack} {closes} are filled in (either text can use any of them)
   signOffTexts: {

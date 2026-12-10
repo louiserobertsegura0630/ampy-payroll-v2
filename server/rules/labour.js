@@ -140,3 +140,24 @@ export function withLabour(job, timesheets, people, s) {
   const costParts = { materials, labour: lab.labour, ...(drive ? { drive } : {}), ...(hire ? { hire } : {}), ...(sundries ? { sundries } : {}) };
   return { job: { ...job, hoursByPerson, costParts, cost: round2(materials + lab.labour + drive + hire + sundries) }, labour: lab };
 }
+
+/**
+ * Time allowance (Cody #19, 10 Dec: option A). The top-paid tech should install 1 sold hour in 1 hour; a tech paid X% less gets X%
+ * more time. "pay-gap" (A): sold × (1 + (top − rate) ÷ top) — $80 against $100 → 1.2 → a 10 h job allows 12 h. "same-cost" (B, not
+ * chosen): sold × top ÷ rate → 12.5 h. A rate at or above the top rate, or no rate → the sold hours. For the hours sold vs hours
+ * installed report (planned with Ed's labour absorption report).
+ */
+export function allowedHours(soldHours, rate, topRate, s) {
+  const sold = Number(soldHours || 0), r = Number(rate || 0), top = Number(topRate || 0);
+  if (!(r > 0) || !(top > 0) || r >= top) return round2(sold);
+  const factor = s?.timeAllowance === "same-cost" ? top / r : 1 + (top - r) / top;
+  return round2(sold * factor);
+}
+
+/** The top-paid tech's rate: settings.timeAllowanceTopRate, else the highest pay rate among techs still here (not office, the owner
+ * or contractors). */
+export function topTechRate(people, s) {
+  if (Number(s?.timeAllowanceTopRate) > 0) return Number(s.timeAllowanceTopRate);
+  const rates = people.filter((p) => !p.isOffice && !p.isOwner && !p.isAdmin && p.employmentType !== "contractor" && !p.leftOn && Number(p.rate) > 0).map((p) => Number(p.rate));
+  return rates.length ? Math.max(...rates) : 0;
+}

@@ -6,6 +6,7 @@ import { targetFor, jobBonus } from "../server/rules/bonus.js";
 import { bonusBook } from "../server/rules/payrun.js";
 import { leaveLedger, leaveLines, leaveBalance, leavePayout } from "../server/rules/leave.js";
 import { saleLinkOf } from "../server/rules/salelink.js";
+import { allowedHours, topTechRate } from "../server/rules/labour.js";
 import { DEFAULTS } from "../server/settings.js";
 
 const S = DEFAULTS;
@@ -114,4 +115,20 @@ test("Cody #20: in the bonus book, an install with no Sold By of its own takes t
   const b = bonusBook({ jobs: [install], people, reviews: [], memberships: [], bookings: [], estimates: [{ id: "e1", jobId: "s1", soldById: "wren" }], settings: S });
   assert.deepEqual(b.due.filter((l) => l.kind === "sales").map((l) => [l.personId, l.pay]), [["wren", 89.29]]);
   assert.equal(b.results.i1.saleLink.via, "estimate");
+});
+
+// Cody #19 (10 Dec): option A. Top tech $100/h. A 10 h job: $80/h (20% less) → 10 × 1.2 = 12 h; $90/h (10% less) → 10 × 1.1 = 11 h;
+// $100/h → 10 h. Option B ("same-cost") would give $80/h 10 × 100 ÷ 80 = 12.5 h.
+test("Cody #19: time allowance, option A — paid 20% less → 12 h on a 10 h job (B would be 12.5 h); 10% less → 11 h; the top tech → 10 h", () => {
+  assert.equal(allowedHours(10, 80, 100, S), 12);
+  assert.equal(allowedHours(10, 90, 100, S), 11);
+  assert.equal(allowedHours(10, 100, 100, S), 10);
+  assert.equal(allowedHours(10, 80, 100, { ...S, timeAllowance: "same-cost" }), 12.5);
+  assert.equal(allowedHours(10, 0, 100, S), 10); // no pay rate → the sold hours
+});
+
+test("Cody #19: the top-paid tech is the highest rate among techs still here — not the office, the owner, contractors or leavers", () => {
+  const people = [{ id: "a", rate: 55 }, { id: "b", rate: 62 }, { id: "o", rate: 70, isOffice: true }, { id: "c", rate: 90, employmentType: "contractor" }, { id: "l", rate: 80, leftOn: "2026-11-20" }, { id: "x", isOwner: true, rate: 100 }];
+  assert.equal(topTechRate(people, S), 62);
+  assert.equal(topTechRate(people, { ...S, timeAllowanceTopRate: 75 }), 75);
 });
