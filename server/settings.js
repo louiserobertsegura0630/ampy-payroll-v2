@@ -71,11 +71,16 @@ export const DEFAULTS = {
   // when its job was finished and paid in full by the end of the final pay week (no recall open); a bonus not earned by then is held for
   // review (Cody decides). The final pay also pays its bonuses without waiting for sign-off. The final pay is the Thursday after the pay
   // week they leave in, so it is never more than 7 days after the leaving day.
+  // ("final-pay" was the 10 Dec rule; replaced by "as-due" on 14 Dec.)
   // Other values: "4-weeks" = Cody's first idea (paid as they come due for 4 more weekly pays; not allowed, Kat 10 Dec); "review" = every
   // bonus from the leaving date held (Kat #7); false = nothing from the leaving date; true = earn as normal
-  leaversEarn: "final-pay",
+  // Kat (14 Dec): "as-due" = a leaver's bonuses are never cancelled. Those finalised and due by the final pay go in it; the rest keep
+  // going through the normal 30-day wait and checks (a recall still restarts the wait) and are paid in the normal weekly pay run, with
+  // the usual Thursday approval, once they clear (Louise, 14 Dec). A leaver can't sign off after the final pay, so those weeks need none.
+  // Electrical Award clause 17.6: wages owed by the end of the next business day after leaving; other Award / NES amounts within 7 days.
+  leaversEarn: "as-due",
   leaverBonusWeeks: 4, // only for "4-weeks"
-  leaverRuleCheckedByKat: true, // Kat (10 Dec): final pay within 7 days of leaving
+  leaverRuleCheckedByKat: true, // Kat (14 Dec): checked against the Electrical Award, clause 17.6
   leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —
   // none when dismissed for misconduct (person.leftFor "misconduct"). Sick leave is never paid out (the NES).
   timeAllowance: "pay-gap", // Cody (#19, 10 Dec): option A — paid 20% less than the top tech → 20% more time (10 h sold → 12 h). "same-cost" = option B (12.5 h)

@@ -12,10 +12,10 @@
 //   · Awards (Kat #26): a person on an Award the app doesn't pay yet (Plumbing) has their wages, leave and allowances done by
 //     hand by Kat — flagged, never guessed. Bonuses still pay. A trade in settings.awardToConfirm (HVAC) with no Award set
 //     is flagged for Cody to confirm.
-import { round2, dayOf, payWeekOf } from "./dates.js";
+import { round2, dayOf, payWeekOf, addDays } from "./dates.js";
 import { weekHours, payRate, allowanceLines, mealLines, awardOf } from "./hours.js";
 import { leaveLines, leaveLedger, publicHolidayLines, leaveDays, leavePayout } from "./leave.js";
-import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld, lastLeaverPayDay, finalPayDay } from "./bonus.js";
+import { jobBonus, reviewLines, reviewPayDay, reviewMissed, membershipLine, bookingLines, withSuper, weightOf, leaverHeld, lastLeaverPayDay, finalPayDay, nextBusinessDay } from "./bonus.js";
 import { applySignOff } from "./signoff.js";
 import { taxEstimate } from "./tax.js";
 
@@ -66,6 +66,11 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));
   for (let i = due.length - 1; i >= 0; i--) {
     const l = due[i], p = peopleById[l.personId];
+    if (s.leaversEarn === "as-due") {
+      // Kat (14 Dec): nothing is brought forward or cut off. Due by the final pay → in it; due later → the normal weekly pay run.
+      if (p?.leftOn && l.payDay && l.payDay > finalPayDay(p)) due[i] = { ...l, afterLeaving: true, note: `Paid after leaving, in the normal weekly pay run (Kat, 14 Dec)${l.note ? ` · ${l.note}` : ""}` };
+      continue;
+    }
     if (s.leaversEarn === "final-pay") {
       if (!p?.leftOn || !l.payDay) continue;
       const fp = finalPayDay(p), weekEnd = payWeekOf(p.leftOn).end;
@@ -80,8 +85,21 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
     due.splice(i, 1);
   }
   // "final-pay": a leaver's share of a job that isn't finished or paid in full yet (or has a recall open) is held for review too
+  // "as-due": a leaver's bonus still waiting (job not finished, not paid in full, recall open) stays open — never cancelled (Kat, 14 Dec)
+  if (s.leaversEarn === "as-due") for (const h of held) { const p = peopleById[h.personId]; if (p?.leftOn && !h.leaver) Object.assign(h, { leaver: true, staysOpen: true, reason: `${h.reason} — left on ${p.leftOn}: stays open, paid in the normal weekly pay run once it clears (Kat, 14 Dec)` }); }
   if (s.leaversEarn === "final-pay") for (const h of held) { const p = peopleById[h.personId]; if (p?.leftOn && !h.leaver) Object.assign(h, { leaver: true, reason: `${h.reason} — left on ${p.leftOn}: held for review` }); }
   return { due, held, missed, results };
+}
+
+/** The bonus part of a leaver's final-pay note, and the Award deadline (Kat, 14 Dec). */
+function asDueNote(person, bonusLines, book, award, week, s) {
+  const fp = finalPayDay(person);
+  const inPay = bonusLines.length;
+  const waiting = book.due.filter((l) => l.personId === person.id && l.payDay && l.payDay > fp).length + book.held.filter((h) => h.leaver && h.personId === person.id).length;
+  const deadline = award === "electrical"
+    ? (() => { const d = nextBusinessDay(person.leftOn, s); return `. Electrical Award clause 17.6: wages owed by the end of ${d}, other amounts within 7 days${d < week.payDay ? `, so pay the final pay in its own run before Thursday ${week.payDay}` : ""}`; })()
+    : `. Pay the final pay within 7 days of leaving (by ${addDays(person.leftOn, 7)})`;
+  return `. Bonuses: ${inPay ? `${inPay} finalised and due, in this pay` : "none finalised and due"}${waiting ? `; ${waiting} still waiting stay open and are paid in the normal weekly pay run once they clear` : ""}. Never cancelled; paid without waiting for sign-off (Kat, 14 Dec)${deadline}`;
 }
 
 /** The bonus part of a leaver's final-pay note (Kat, 10 Dec). */
@@ -128,7 +146,7 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
   const extra = extras.filter((x) => x.personId === person.id && x.payDay === week.payDay && !paidRefs.has(`extra:${x.id}`)).map((x) => ({ ref: `extra:${x.id}`, kind: "extra-pay", personId: person.id, ...withSuper(x.amount, s, person), note: x.reason }));
   const all = [...bonusLines, ...moneyBack, ...adjust, ...extra];
   // Kat (10 Dec): the final pay goes out within 7 days of leaving, so its bonuses never roll for a missing sign-off
-  const finalWeek = Boolean(person.leftOn) && s.leaversEarn === "final-pay" && finalPayDay(person) === week.payDay;
+  const finalWeek = Boolean(person.leftOn) && ["final-pay", "as-due"].includes(s.leaversEarn) && finalPayDay(person) === week.payDay;
   const { paid, held, rolled } = applySignOff(all, finalWeek && signState === "not-answered" ? "final-pay" : signState, signOff?.challengedRefs ?? []);
   const sum = (kinds) => round2(paid.filter((l) => kinds.includes(l.kind)).reduce((a, l) => a + l.pay, 0));
   const bonuses = sum(BONUS_KINDS), reimb = sum(["reimbursement"]), adj = sum(["adjustment"]), extraPay = sum(["extra-pay"]);
@@ -154,7 +172,7 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
     ...lv0.lines.filter((l) => l.fromSick && l.kind === "leave").map((l) => ({ kind: "sick-from-annual", day: l.day, consent: l.consent, text: l.consent?.given
       ? `${l.day}: no sick leave left — ${l.hours} h paid from annual leave with loading (Cody #21). ${person.name ?? "They"} ticked the consent on ${l.consent.at.slice(0, 10)} at ${l.consent.at.slice(11, 16)} (leave request ${l.requestId}) (Kat, 10 Dec)`
       : `${l.day}: no sick leave left — ${l.hours} h paid from annual leave (Cody #21). No consent on the request: Kat to check` })),
-    ...(payout ? [{ kind: "leaver-final-pay", text: `Leaving ${person.leftOn}: final pay = this week's hours${payout.hours > 0 ? ` + ${payout.hours} h annual leave paid out ($${payout.amount.toFixed(2)} with loading)` : ""}. Check the annual leave balance against Xero's${s.leaversEarn === "final-pay" ? finalPayNote(person, bonusLines, book) : s.leaversEarn === "4-weeks" ? `. Bonuses are paid as they come due until ${lastLeaverPayDay(person, s)} (Cody #7)${s.leaverRuleCheckedByKat ? "" : " — Kat to check with an adviser or Fair Work that earned bonuses can wait"}` : ""}` }] : []),
+    ...(payout ? [{ kind: "leaver-final-pay", text: `Leaving ${person.leftOn}: final pay = this week's hours${payout.hours > 0 ? ` + ${payout.hours} h annual leave paid out ($${payout.amount.toFixed(2)} with loading)` : ""}. Check the annual leave balance against Xero's${s.leaversEarn === "as-due" ? asDueNote(person, bonusLines, book, award, week, s) : s.leaversEarn === "final-pay" ? finalPayNote(person, bonusLines, book) : s.leaversEarn === "4-weeks" ? `. Bonuses are paid as they come due until ${lastLeaverPayDay(person, s)} (Cody #7)${s.leaverRuleCheckedByKat ? "" : " — Kat to check with an adviser or Fair Work that earned bonuses can wait"}` : ""}` }] : []),
     ...(payout?.noOpening ? [{ kind: "leaver-payout-unknown", text: "No opening leave balance in the app — enter the annual leave payout from Xero's balance by hand" }] : []),
     ...(payout?.negative ? [{ kind: "leaver-negative-leave", text: `Leaving with ${payout.hours} h of annual leave (negative balance) — Kat to sort out; a deduction needs the person's written agreement` }] : []),
     ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${award === "clerks" ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),

@@ -4,7 +4,7 @@ import { payWeekOf, addDays, thursdayFrom, dayOf, round2 } from "./rules/dates.j
 import { bonusBook, personWeek, lockLines, changedAfterPayment, xeroRows, xeroCsv, weekDaysOf, BONUS_KINDS } from "./rules/payrun.js";
 import { signOffState } from "./rules/signoff.js";
 import { leaveAllowed, leaveBalance, getsLeave, noticeOk, shutdownRequests, leaveDays } from "./rules/leave.js";
-import { jobBonus, withSuper } from "./rules/bonus.js";
+import { jobBonus, withSuper, finalPayDay } from "./rules/bonus.js";
 import { closeOpenDays, shortDays, stillClockedIn } from "./rules/clockout.js";
 import { unpaidLunchMinutes } from "./rules/hours.js";
 import { scorecard, growMyPay, teamBoardFor } from "./rules/scorecard.js";
@@ -46,7 +46,9 @@ export class Payroll {
   signStateFor(personId, payDay) {
     const week = this.weekFor(payDay), p = this.person(personId);
     const signOff = this.store.find("signOffs", (x) => x.personId === personId && x.payDay === payDay)[0] ?? null;
-    return { signOff, signState: signOffState(signOff, week, this.now(), this.s, { clockOff: this.clockOffFor(personId, week), casual: p.employmentType === "casual" }) };
+    // Kat (14 Dec): after the final pay a leaver's bonuses keep coming in the normal weekly pay run — they can't sign off, so none is needed
+    const goneBefore = Boolean(p.leftOn) && this.s.leaversEarn === "as-due" && payDay > finalPayDay(p);
+    return { signOff, signState: signOffState(signOff, week, this.now(), this.s, { clockOff: this.clockOffFor(personId, week), casual: p.employmentType === "casual" || goneBefore }) };
   }
 
   /** A person's leave requests + their Christmas shutdown days as annual leave (Kat #4) — so the days come off the balance. */
@@ -129,7 +131,7 @@ export class Payroll {
     this.mustBeSelfOrOffice(user, personId); if (user.id !== personId) throw err(403, "Only the person can sign their own week");
     const week = this.weekFor(this.runPayDay()); const w = this.myWeek(personId, week.payDay);
     if (w.stillClockedIn) throw err(409, "You're still clocked in. Please clock out in ServiceTitan.");
-    if (w.signState === "not-needed") throw err(409, "Casuals don't sign off — your hours pay as they are");
+    if (w.signState === "not-needed") throw err(409, this.person(personId).leftOn ? "No sign-off needed after leaving — your bonuses pay as they come due" : "Casuals don't sign off — your hours pay as they are");
     if (!["open"].includes(w.signState)) throw err(409, w.signState === "not-yet" ? "Sign-off opens Wednesday when you clock off (or at 5 pm)" : w.signState === "not-answered" ? "Sign-off closed for this week" : "Already answered");
     if (this.s.sickCertBlockRollsBonuses && w.certMissing.length) throw err(409, `Upload your sick certificate for ${w.certMissing.map((c) => c.day).join(", ")} first (or the owner can accept without one)`);
     if (accept && w.dayStates.some((d) => d.state === "waiting" && w.wages.days.find((x) => x.day === d.day)?.paid > 0)) throw err(409, "Accept or fix every day first");

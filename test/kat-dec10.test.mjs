@@ -17,11 +17,11 @@ const S = DEFAULTS;
 //         forward to Thu 26 Nov.
 //   #4502 finished 30 Oct, paid 30 Nov → due Thu 31 Dec; earned after Wed 25 Nov → held for review.
 //   #4503 finished 30 Oct, not paid yet → held (as for everyone) and marked as a leaver's, for review.
-test("Kat (10 Dec): a leaver's earned bonuses go in the final pay — due before it: as normal; earned by the end of the final pay week: brought forward; not earned yet: held for review", () => {
+test("Kat (10 Dec, setting \"final-pay\"): a leaver's earned bonuses go in the final pay — due before it: as normal; earned by the end of the final pay week: brought forward; not earned yet: held for review", () => {
   const job = (id, number, finishedOn, paidOn) => ({ id, number, trade: "Electrical", subtotal: 2000, cost: 400, soldById: "q", hoursByPerson: { l: 8 }, finishedOn, paidOn });
   const people = [{ id: "q", rank: "qualified" }, { id: "l", rank: "qualified", leftOn: "2026-11-20" }];
   const jobs = [job("a", "#4500", "2026-10-01", "2026-10-01"), job("b", "#4501", "2026-10-30", "2026-11-02"), job("c", "#4502", "2026-10-30", "2026-11-30"), job("d", "#4503", "2026-10-30", null)];
-  const b = bonusBook({ jobs, people, reviews: [], memberships: [], bookings: [], settings: S });
+  const b = bonusBook({ jobs, people, reviews: [], memberships: [], bookings: [], settings: { ...S, leaversEarn: "final-pay" } }); // the 10 Dec rule, kept as a setting (replaced by "as-due" on 14 Dec)
   assert.deepEqual(b.due.filter((l) => l.personId === "l").map((l) => [l.jobNumber, l.pay, l.payDay, l.broughtForward ?? null]), [
     ["#4500", 89.29, "2026-11-05", null],
     ["#4501", 89.29, "2026-11-26", "2026-12-03"],
