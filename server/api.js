@@ -9,7 +9,7 @@
 //   GET  /api/bonuses/:person             GET  /api/pay-run[?payDay=]  POST /api/pay-run/build  POST /api/pay-run/approve {reason}  POST /api/pay-run/xero-entered
 //   GET  /api/xero[?payDay=]  GET /api/xero.csv   GET /api/changed-after-payment   GET /api/payslips/:person   GET /api/messages[?person=]   GET /api/audit
 //   GET  /api/bonus-cards/:person         POST /api/missed/:person/archive {jobId}   GET /api/leave-balance/:person
-//   GET  /api/recalls (office)            POST /api/jobs/:id/open-recall {reason}     POST /api/jobs/:id/release-recall {extraCost, note}
+//   GET  /api/recalls (office: opened by hand, or a linked recall job still open)            POST /api/jobs/:id/open-recall {reason}     POST /api/jobs/:id/release-recall {extraCost, note}
 //   POST /api/days/:person/note {day, note}   GET /api/scorecard/:person[?days=]   POST /api/scorecard/:person/team-board {on}
 //   GET  /api/grow-my-pay/:person[?accepted=&sale=&profit=&days=]   GET /api/team-board[?days=]
 //   GET  /api/tax-holding (office)        POST /api/tax-holding/:runId/set-aside

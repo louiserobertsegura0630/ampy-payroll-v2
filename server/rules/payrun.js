@@ -22,6 +22,7 @@ import { taxEstimate } from "./tax.js";
 import { weekDaysOf } from "./weekdays.js";
 import { withLabour } from "./labour.js";
 import { saleLinkOf } from "./salelink.js";
+import { isRecallJob, recallsOn } from "./recalls.js";
 export { weekDaysOf };
 
 export const BONUS_KINDS = ["sales", "install", "review", "membership", "booking"];
@@ -42,13 +43,23 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   const extra = receiptCostByJob(receipts);
   const due = [], held = [], missed = [], results = {};
   for (const jobIn of jobs) {
+    if (isRecallJob(jobIn)) continue; // Cody (14 Dec): a recall or warranty job never earns a bonus of its own — its cost goes on the original job
     // Cody #20: an install made from a sold estimate on a sale job takes its seller from that estimate when it has none of its own
     const link = saleLinkOf(jobIn, { estimates, jobs });
     const job0 = link ? { ...jobIn, soldById: jobIn.soldById ?? link.soldById ?? null, saleJobNumber: link.saleJobNumber } : jobIn;
-    const { job, labour } = withLabour(job0, timesheets, peopleById, s); // a job with `materials` gets its true cost (labour at burden, with overtime) worked out
+    const { job: job1, labour } = withLabour(job0, timesheets, peopleById, s); // a job with `materials` gets its true cost (labour at burden, with overtime) worked out
+    // Cody (14 Dec): recalls ServiceTitan linked to this job (recallForId). Recall fee charged → nothing comes off; not charged → the recall's
+    // labour at burden (overtime after hours) goes on this job; one still open (or not invoiced yet) freezes the bonus
+    const rc = recallsOn(job1, { jobs, timesheets, people: peopleById, settings: s });
+    const job = rc ? { ...job1, recallOpen: Boolean(job1.recallOpen || rc.open), recallCost: round2(Number(job1.recallCost || 0) + rc.cost), recallReleasedOn: [job1.recallReleasedOn, rc.fixedOn].filter(Boolean).sort().at(-1) ?? null } : job1;
     const r = jobBonus(job, peopleById, s, extra[job.number] || 0);
+    if (rc?.open && !job1.recallOpen && r.status === "held") r.reason = rc.reason;
     if (labour?.noBurdenRate.length) r.flags.push({ kind: "no-burden-rate", text: `No burden rate yet for ${labour.noBurdenRate.map((id) => peopleById[id]?.name ?? id).join(", ")} — pay rate used` });
-    results[job.id] = { ...r, receiptCost: extra[job.number] || 0, labour, saleLink: link };
+    for (const x of rc?.recalls ?? []) {
+      if (x.noBurdenRate?.length) r.flags.push({ kind: "no-burden-rate", text: `Recall ${x.number}: no burden rate yet for ${x.noBurdenRate.map((id) => peopleById[id]?.name ?? id).join(", ")} — pay rate used` });
+      if (x.charged === false && !(x.hours > 0)) r.flags.push({ kind: "recall-no-time", text: x.note });
+    }
+    results[job.id] = { ...r, receiptCost: extra[job.number] || 0, labour, saleLink: link, recallOpen: Boolean(job.recallOpen), recalls: rc?.recalls ?? [] };
     const catchUp = Boolean(s.firstPayDay && r.payDay && r.payDay < s.firstPayDay);
     for (const l of r.lines) due.push({ ...l, ref: `${job.id}:${l.personId}:${l.kind}`, jobId: job.id, jobNumber: job.number, payDay: r.payDay, status: r.status, ...(catchUp ? { catchUp: true, note: `Catch-up — was due ${r.payDay} (before the first pay day ${s.firstPayDay}) · ${l.note}` } : {}) });
     for (const m of r.missed) missed.push({ ...m, jobId: job.id, jobNumber: job.number });

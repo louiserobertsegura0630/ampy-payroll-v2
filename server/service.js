@@ -438,7 +438,7 @@ export class Payroll {
     for (const id of r.earners) this.message(id, "recall", `Recall on job ${j.number} is fixed — ${r.lines.length ? `the 30-day wait starts again, so your bonus pays ${r.payDay}` : "but the job is now at or under its profit floor, so nothing pays"}`);
     return { job: row, bonus: r };
   }
-  recalls(user) { this.mustBeOffice(user); const bk = this.book(); return this.store.find("jobs", (j) => j.recallOpen).map((j) => ({ ...j, bonus: bk.results[j.id] })); }
+  recalls(user) { this.mustBeOffice(user); const bk = this.book(); return this.store.find("jobs", (j) => bk.results[j.id]?.recallOpen).map((j) => ({ ...j, bonus: bk.results[j.id] })); } // opened by hand, or a linked recall job still open (Cody, 14 Dec)
 
   // ---- leave balances
   leaveBalance(user, personId) { this.mustBeSelfOrOffice(user, personId); return leaveBalance({ person: this.person(personId), requests: this.leaveFor(personId), today: dayOf(this.now()), settings: this.s }); }
@@ -451,22 +451,23 @@ export class Payroll {
     const cards = [];
     for (const job of this.store.all("jobs")) {
       const r = bk.results[job.id];
-      if (!r.earners.includes(personId)) continue;
+      if (!r || !r.earners.includes(personId)) continue; // a recall job has no card of its own (Cody, 14 Dec)
+      const recallOpen = Boolean(r.recallOpen);
       const toCard = (l) => ({ kind: l.kind, fullPot: l.fullPot, pot: l.pot, pay: l.pay, superAmount: l.superAmount, sharePct: l.sharePct ?? null, paid: paid.has(`${job.id}:${personId}:${l.kind}`) });
       const mine = r.lines.filter((l) => l.personId === personId).map(toCard);
       const estimate = (r.estimate || []).filter((l) => l.personId === personId).map(toCard); // "if all goes well" (not finished / not paid yet)
       const missed = r.missed.filter((m) => m.personId === personId);
       const allPaid = mine.length > 0 && mine.every((l) => l.paid);
       const finished = Boolean(job.finishedOn), customerPaid = Boolean(job.paidOn);
-      const holdDone = Boolean(r.payDay && r.payDay <= payDay && !job.recallOpen);
+      const holdDone = Boolean(r.payDay && r.payDay <= payDay && !recallOpen);
       const ongoing = r.status === "held" && (!finished || !customerPaid);
       const group = allPaid ? "paid" : ongoing ? "ongoing" : r.status === "held" ? "held" : !mine.length ? "missed" : r.payDay > payDay ? "held" : "this-week";
       const missedMoney = round2(mine.reduce((a, l) => a + (withSuper(l.fullPot, this.s, this.person(personId)).pay - l.pay), 0) + missed.reduce((a, m) => a + (m.wouldBe || 0), 0));
       const stage = [
         { key: "finished", label: "Job Finished", done: finished },
         { key: "paid", label: "Customer Paid", done: customerPaid },
-        { key: "hold", label: job.recallOpen ? "Recall Open" : "30-Day Hold", done: holdDone, detail: job.recallOpen ? "frozen" : r.holdEnds ? `ends ${r.holdEnds}` : null, blocked: Boolean(job.recallOpen) },
-        { key: "bonus", label: "Bonus Paid", done: allPaid, detail: group === "missed" ? null : job.recallOpen ? "after the recall is done" : r.payDay ? (allPaid ? r.payDay : `pays ${r.payDay}`) : null, none: group === "missed" },
+        { key: "hold", label: recallOpen ? "Recall Open" : "30-Day Hold", done: holdDone, detail: recallOpen ? "frozen" : r.holdEnds ? `ends ${r.holdEnds}` : null, blocked: recallOpen },
+        { key: "bonus", label: "Bonus Paid", done: allPaid, detail: group === "missed" ? null : recallOpen ? "after the recall is done" : r.payDay ? (allPaid ? r.payDay : `pays ${r.payDay}`) : null, none: group === "missed" },
       ];
       const current = stage.findIndex((x) => !x.done);
       cards.push({ jobId: job.id, jobNumber: job.number, trade: job.trade, subtotal: r.subtotal, marginBefore: r.marginBefore, margin: r.margin, target: r.target, floor: r.floor, share: r.share ?? null, status: r.status, group: archived.has(job.id) && group === "missed" ? "archived" : group, payDay: r.payDay ?? null, reason: r.reason, membershipSold: Boolean(job.membershipSold), financeFeePct: job.financeFeePct ?? null, receiptCost: r.receiptCost, recallOpen: Boolean(job.recallOpen), lines: mine, estimate, missed, missedMoney, partBonus: r.status === "part", flags: r.flags || [], working: r.working, stage: stage.map((x, i) => ({ ...x, current: i === current })), seller: people.find((p) => p.id === job.soldById)?.name ?? null });

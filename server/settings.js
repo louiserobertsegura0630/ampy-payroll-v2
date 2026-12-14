@@ -88,6 +88,12 @@ export const DEFAULTS = {
   // (today's rule); false = the bonus only stays on hold until the recall is fixed and the final margin is known, then pays on the
   // later of its first due day and the fix.
   recallRestartsWait: true,
+  // Cody (14 Dec): a recall ServiceTitan links to the original job (recallForId). This fee on the recall invoice = the customer's issue,
+  // nothing comes off anyone's bonus; not charged = our fault, the recall's time at burden rate (overtime after hours) goes on the
+  // original job, for everyone who earns on it (seller and installers)
+  recallFee: 199,
+  // Open for Cody: do warranty jobs (linked by warrantyId) count the same way? false = today's rule (the manual: warranty jobs don't count)
+  warrantyRecallsCount: false,
   leaverBonusWeeks: 4, // only for "4-weeks"
   leaverRuleCheckedByKat: true, // Kat (14 Dec): checked against the Electrical Award, clause 17.6
   leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —

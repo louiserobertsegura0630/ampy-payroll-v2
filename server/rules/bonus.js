@@ -16,7 +16,9 @@
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
 //   · a recall freezes the bonus while it is open; its cost goes on the job; when it is done the 30-day wait starts again
-//     (recallRestartsWait, open for Cody: false = no restart, it pays on the later of its first due day and the fix)
+//     (recallRestartsWait, open for Cody: false = no restart, it pays on the later of its first due day and the fix). Recalls
+//     ServiceTitan links to the job come from recalls.js (Cody, 14 Dec): recall fee charged → nothing comes off; not charged →
+//     the recall's labour at burden rate (overtime after hours) is the recall cost
 import { addDays, isWeekend, payWeekOf, round2, thursdayFrom } from "./dates.js";
 
 const round4 = (n) => Math.round(Number((n * 10000).toFixed(6))) / 10000;

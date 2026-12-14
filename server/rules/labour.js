@@ -12,7 +12,8 @@
 //       day's jobs by hours. Overlapping rows share the time.
 //     "spread" (Ed's fallback) — each job hour × that week's overtime factor (what the week was really paid ÷ the plain rate)
 //     "none" — no overtime in job costs
-//   · receipts and recalls are added by the bonus rules; a job with a plain `cost` (no `materials`) keeps it
+//   · receipts and recalls are added by the bonus rules; a job with a plain `cost` (no `materials`) keeps it. A recall that isn't
+//     the customer's issue costs its own job-clock time worked out here (recalls.js, Cody 14 Dec)
 import { at, dayOf, hoursBetween, payWeekOf, round2 } from "./dates.js";
 import { weekHours } from "./hours.js";
 import { weekDaysOf } from "./weekdays.js";

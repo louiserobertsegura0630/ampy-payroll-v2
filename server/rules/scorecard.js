@@ -14,7 +14,7 @@ export function scorecard({ person, days, today, quotes, calls, jobResults, jobs
   const sold = mine.filter((q) => q.sold);
   const myJobs = jobs.filter((j) => inPeriod(j.finishedOn, from, today) && jobResults[j.id] && jobResults[j.id].earners.includes(person.id) && !jobResults[j.id].reason?.startsWith("Old system"));
   const margins = myJobs.map((j) => jobResults[j.id].margin);
-  const recalls = myJobs.filter((j) => j.recallOpen || j.recallReleasedOn || Number(j.recallCost || 0) > 0).length;
+  const recalls = myJobs.filter((j) => j.recallOpen || j.recallReleasedOn || Number(j.recallCost || 0) > 0 || (jobResults[j.id].recalls || []).some((x) => x.charged !== true)).length; // a linked recall counts unless the customer paid the recall fee (Cody, 14 Dec)
   const memberSold = memberships.filter((m) => m.soldById === person.id && inPeriod(m.soldOn, from, today)).length;
   const memberGoal = round2((g.membershipsPerWeek * days) / 7), trade = tradeOf(person), target = s.profitTargets[trade] ?? s.profitTargets.Default;
   const myCalls = calls.filter((c) => c.csrId === person.id && inPeriod(c.date, from, today));
