@@ -77,8 +77,17 @@ export const DEFAULTS = {
   // Kat (14 Dec): "as-due" = a leaver's bonuses are never cancelled. Those finalised and due by the final pay go in it; the rest keep
   // going through the normal 30-day wait and checks (a recall still restarts the wait) and are paid in the normal weekly pay run, with
   // the usual Thursday approval, once they clear (Louise, 14 Dec). A leaver can't sign off after the final pay, so those weeks need none.
+  // Kat (14 Dec, second email): after the final pay they are NOT in the weekly Xero pay run, see formerBonusesSeparate.
   // Electrical Award clause 17.6: wages owed by the end of the next business day after leaving; other Award / NES amounts within 7 days.
   leaversEarn: "as-due",
+  // Kat (14 Dec, second email): a former employee (after their final pay) no longer appears in the weekly Xero pay run. Their bonuses
+  // are listed separately on the Pay Run, the owner (Cody) approves them, Kat pays them through Xero on their own, and the app keeps
+  // every one on the outstanding list until it is paid. false = they go in the normal weekly pay run (Louise's first 14 Dec answer).
+  formerBonusesSeparate: true,
+  // Open for Cody (Kat, 14 Dec): a recall during the review period. true = the wait starts again from the day the recall is fixed
+  // (today's rule); false = the bonus only stays on hold until the recall is fixed and the final margin is known, then pays on the
+  // later of its first due day and the fix.
+  recallRestartsWait: true,
   leaverBonusWeeks: 4, // only for "4-weeks"
   leaverRuleCheckedByKat: true, // Kat (14 Dec): checked against the Electrical Award, clause 17.6
   leaverPaysOutAnnualLeave: true, // Cody (#7): unused annual leave is paid out on the final pay, with the 17.5% loading (Electrical 21.4(c), Clerks 32.3(b)) —

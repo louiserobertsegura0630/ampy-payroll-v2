@@ -15,7 +15,8 @@ const S = DEFAULTS;
 //   #4500 finished and paid 1 Oct → due Thu 5 Nov (before the final pay) → paid 5 Nov, as normal.
 //   #4501 finished 30 Oct, paid 2 Nov → due Thu 3 Dec → NOT brought forward: paid 3 Dec in the normal weekly pay run.
 //   #4502 finished 30 Oct, paid 30 Nov → due Thu 31 Dec → paid 31 Dec in the normal weekly pay run (not held, not cancelled).
-//   #4503 finished 30 Oct, not paid yet → held as for everyone, and stays open.
+//   #4503 finished 30 Oct, not paid yet → held as for everyone, and stays open (on the former employees' list until paid — Kat's
+//         second email, 14 Dec).
 test("Kat (14 Dec): a leaver's bonuses are never cancelled — due by the final pay: in it; due later: paid as they come due; not paid yet: held and stays open", () => {
   const job = (id, number, finishedOn, paidOn) => ({ id, number, trade: "Electrical", subtotal: 2000, cost: 400, soldById: "q", hoursByPerson: { l: 8 }, finishedOn, paidOn });
   const people = [{ id: "q", rank: "qualified" }, { id: "l", rank: "qualified", leftOn: "2026-11-20" }];
@@ -28,7 +29,7 @@ test("Kat (14 Dec): a leaver's bonuses are never cancelled — due by the final 
     ["#4502", 89.29, "2026-12-31", null, true],
   ]);
   assert.deepEqual(b.held.filter((h) => h.leaver && h.personId === "l").map((h) => [h.jobNumber, h.staysOpen, h.reason]), [
-    ["#4503", true, "Waiting — not paid in full yet (deposits don't count) — left on 2026-11-20: stays open, paid in the normal weekly pay run once it clears (Kat, 14 Dec)"],
+    ["#4503", true, "Waiting — not paid in full yet (deposits don't count) — left on 2026-11-20: stays open, kept on the former employees' list until it is paid (Kat, 14 Dec)"],
   ]);
   // the seller, who stays, is paid as normal
   assert.deepEqual(b.due.filter((l) => l.personId === "q").map((l) => [l.jobNumber, l.payDay]), [["#4500", "2026-11-05"], ["#4501", "2026-12-03"], ["#4502", "2026-12-31"]]);

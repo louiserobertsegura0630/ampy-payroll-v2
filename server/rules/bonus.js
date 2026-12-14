@@ -16,6 +16,7 @@
 //   · old jobs (number below 2000, or on the extra list) never earn
 //   · payable on the first Thursday on or after (later of finished, paid in full) + 30 days; not finished / not paid → held
 //   · a recall freezes the bonus while it is open; its cost goes on the job; when it is done the 30-day wait starts again
+//     (recallRestartsWait, open for Cody: false = no restart, it pays on the later of its first due day and the fix)
 import { addDays, isWeekend, payWeekOf, round2, thursdayFrom } from "./dates.js";
 
 const round4 = (n) => Math.round(Number((n * 10000).toFixed(6))) / 10000;
@@ -120,7 +121,8 @@ export function jobBonus(job, people, s, extraCost = 0) {
   let holdEnds = null, payDay = null;
   if (job.finishedOn && job.paidOn) {
     const clockStart = job.finishedOn > job.paidOn ? job.finishedOn : job.paidOn;
-    holdEnds = addDays(job.recallReleasedOn && job.recallReleasedOn > clockStart ? job.recallReleasedOn : clockStart, s.holdDays);
+    const fixed = job.recallReleasedOn && job.recallReleasedOn > clockStart ? job.recallReleasedOn : null, firstEnd = addDays(clockStart, s.holdDays);
+    holdEnds = s.recallRestartsWait === false ? (fixed && fixed > firstEnd ? fixed : firstEnd) : addDays(fixed ?? clockStart, s.holdDays);
     payDay = thursdayFrom(holdEnds);
   }
   const seller = people[job.soldById] ?? null, flags = [];
@@ -172,7 +174,7 @@ export function jobBonus(job, people, s, extraCost = 0) {
   if (s.rulesFrom && job.paidOn < s.rulesFrom) return allMissed(`Paid before the new rules started (${s.rulesFrom}) — paid the old way`);
   if (job.recallOpen) return { ...base, status: "held", holdEnds, payDay, reason: "Recall open — frozen until an admin releases it", lines: [], estimate: lines, missed: cantEarn };
   const status = !lines.length ? "missed" : share < 1 ? "part" : "paid";
-  return { ...base, status, payDay, holdEnds, share: round4(share), lines, estimate: [], missed, reason: bigEnough ? note : under, ...(job.recallReleasedOn ? { recallRestart: `Recall done ${job.recallReleasedOn} — the 30 days started again` } : {}) };
+  return { ...base, status, payDay, holdEnds, share: round4(share), lines, estimate: [], missed, reason: bigEnough ? note : under, ...(job.recallReleasedOn ? { recallRestart: s.recallRestartsWait === false ? `Recall done ${job.recallReleasedOn} — held until then; the 30 days didn't start again` : `Recall done ${job.recallReleasedOn} — the 30 days started again` } : {}) };
 }
 
 /**

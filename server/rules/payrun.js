@@ -68,7 +68,7 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
     const l = due[i], p = peopleById[l.personId];
     if (s.leaversEarn === "as-due") {
       // Kat (14 Dec): nothing is brought forward or cut off. Due by the final pay → in it; due later → the normal weekly pay run.
-      if (p?.leftOn && l.payDay && l.payDay > finalPayDay(p)) due[i] = { ...l, afterLeaving: true, note: `Paid after leaving, in the normal weekly pay run (Kat, 14 Dec)${l.note ? ` · ${l.note}` : ""}` };
+      if (p?.leftOn && l.payDay && l.payDay > finalPayDay(p)) due[i] = { ...l, afterLeaving: true, note: `${s.formerBonusesSeparate ? "Paid after leaving: listed separately, approved by the owner and paid through Xero on its own" : "Paid after leaving, in the normal weekly pay run"} (Kat, 14 Dec)${l.note ? ` · ${l.note}` : ""}` };
       continue;
     }
     if (s.leaversEarn === "final-pay") {
@@ -86,7 +86,7 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   }
   // "final-pay": a leaver's share of a job that isn't finished or paid in full yet (or has a recall open) is held for review too
   // "as-due": a leaver's bonus still waiting (job not finished, not paid in full, recall open) stays open — never cancelled (Kat, 14 Dec)
-  if (s.leaversEarn === "as-due") for (const h of held) { const p = peopleById[h.personId]; if (p?.leftOn && !h.leaver) Object.assign(h, { leaver: true, staysOpen: true, reason: `${h.reason} — left on ${p.leftOn}: stays open, paid in the normal weekly pay run once it clears (Kat, 14 Dec)` }); }
+  if (s.leaversEarn === "as-due") for (const h of held) { const p = peopleById[h.personId]; if (p?.leftOn && !h.leaver) Object.assign(h, { leaver: true, staysOpen: true, reason: `${h.reason} — left on ${p.leftOn}: stays open, ${s.formerBonusesSeparate ? "kept on the former employees' list until it is paid" : "paid in the normal weekly pay run once it clears"} (Kat, 14 Dec)` }); }
   if (s.leaversEarn === "final-pay") for (const h of held) { const p = peopleById[h.personId]; if (p?.leftOn && !h.leaver) Object.assign(h, { leaver: true, reason: `${h.reason} — left on ${p.leftOn}: held for review` }); }
   return { due, held, missed, results };
 }
@@ -104,6 +104,12 @@ export function finalPayPlan(person, s) {
   return { payDay, wagesBy, otherBy, ownRun: wagesBy < payDay };
 }
 
+/**
+ * A former employee on a pay day (Kat, 14 Dec, second email): they left and their final pay day has passed, so they are not in the
+ * Thursday run. Their bonuses are listed separately, the owner approves them and Kat pays them through Xero on their own.
+ */
+export const isFormer = (person, payDay, s) => Boolean(person?.leftOn) && s?.leaversEarn === "as-due" && Boolean(s?.formerBonusesSeparate) && payDay > finalPayDay(person);
+
 /** The bonus part of a leaver's final-pay note, and the Award deadline (Kat, 14 Dec). */
 function asDueNote(person, bonusLines, book, award, week, s) {
   const fp = finalPayDay(person);
@@ -113,7 +119,7 @@ function asDueNote(person, bonusLines, book, award, week, s) {
   const deadline = award === "electrical"
     ? `. Electrical Award clause 17.6: wages owed by the end of ${plan.wagesBy}, other amounts within 7 days${plan.ownRun ? `, so pay the final pay in its own final pay run by ${plan.wagesBy}, not on Thursday ${week.payDay}` : ""}`
     : `. Pay the final pay within 7 days of leaving (by ${plan.otherBy})`;
-  return `. Bonuses: ${inPay ? `${inPay} finalised and due, in this pay` : "none finalised and due"}${waiting ? `; ${waiting} still waiting stay open and are paid in the normal weekly pay run once they clear` : ""}. Never cancelled; paid without waiting for sign-off (Kat, 14 Dec)${deadline}`;
+  return `. Bonuses: ${inPay ? `${inPay} finalised and due, in this pay` : "none finalised and due"}${waiting ? `; ${waiting} still waiting stay open and ${s.formerBonusesSeparate ? "are listed separately for the owner to approve, then paid through Xero on their own once they clear" : "are paid in the normal weekly pay run once they clear"}` : ""}. Never cancelled; paid without waiting for sign-off (Kat, 14 Dec)${deadline}`;
 }
 
 /** The bonus part of a leaver's final-pay note (Kat, 10 Dec). */
