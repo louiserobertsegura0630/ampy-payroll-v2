@@ -1,7 +1,7 @@
 // The processes, as actions on the store. Every action: checks who may do it, applies the rule, logs it, and (where
 // Finance would text or email) writes a message to the `messages` table instead of sending anything.
 import { payWeekOf, addDays, thursdayFrom, dayOf, round2 } from "./rules/dates.js";
-import { bonusBook, personWeek, lockLines, changedAfterPayment, xeroRows, xeroCsv, weekDaysOf, BONUS_KINDS } from "./rules/payrun.js";
+import { bonusBook, personWeek, lockLines, changedAfterPayment, xeroRows, xeroCsv, weekDaysOf, BONUS_KINDS, finalPayPlan } from "./rules/payrun.js";
 import { signOffState } from "./rules/signoff.js";
 import { leaveAllowed, leaveBalance, getsLeave, noticeOk, shutdownRequests, leaveDays } from "./rules/leave.js";
 import { jobBonus, withSuper, finalPayDay } from "./rules/bonus.js";
@@ -17,6 +17,11 @@ export class Payroll {
   now() { return this.clock(); }
   person(id) { const p = this.store.get("people", id); if (!p) throw err(404, "Person not found"); return p; }
   staff() { return this.store.find("people", (p) => !p.isAdmin && !p.isOwner); } // the owner is never paid through the pay run
+  /** The Thursday run for a pay day. A final pay run (one leaver, Louise 14 Dec) has a personId and is kept apart. */
+  mainRun(payDay) { return this.store.find("payRuns", (r) => r.payDay === payDay && !r.personId)[0]; }
+  finalRunOf(personId, payDay) { return this.store.find("payRuns", (r) => r.kind === "final" && r.personId === personId && r.payDay === payDay)[0]; }
+  /** Who is in the Thursday run: everyone except a leaver whose final pay already went out in its own run. */
+  runStaff(payDay) { return this.staff().filter((p) => !this.finalRunOf(p.id, payDay)); }
   week(day = dayOf(this.now())) { return payWeekOf(day); }
   weekFor(payDay) { return { start: addDays(payDay, -7), end: addDays(payDay, -1), payDay }; }
   /** Today's run: on a Thursday (pay day) it is today's, otherwise the coming Thursday's. Sign-off, My Pay and the Pay Run use it. */
@@ -124,7 +129,7 @@ export class Payroll {
     const rows = this.store.find("timesheets", (t) => t.personId === personId && dayOf(t.from) === day);
     if (!rows.length || rows.some((t) => !t.to || t.to > now)) throw err(409, "Today's hours can't be fixed until the day is over");
   }
-  lockCheck(day) { const run = this.store.find("payRuns", (r) => r.payDay === payWeekOf(day).payDay && r.state !== "draft")[0]; if (run) throw err(409, "That week's pay is approved — ask the office to change it"); }
+  lockCheck(day) { const run = this.store.find("payRuns", (r) => r.payDay === payWeekOf(day).payDay && r.state !== "draft" && !r.personId)[0]; if (run) throw err(409, "That week's pay is approved — ask the office to change it"); }
 
   // ---- sign-off
   signOff(user, personId, { accept, challengedRefs = [], reason = "" }) {
@@ -290,9 +295,9 @@ export class Payroll {
   // ---- the pay run
   buildRun(user, payDay = this.runPayDay()) {
     this.mustBeOffice(user);
-    let run = this.store.find("payRuns", (r) => r.payDay === payDay)[0];
+    let run = this.mainRun(payDay);
     if (run && run.state !== "draft") throw err(409, "That run is approved — it never changes");
-    const weeks = this.staff().map((p) => this.myWeek(p.id, payDay));
+    const weeks = this.runStaff(payDay).map((p) => this.myWeek(p.id, payDay));
     const totals = { total: round2(weeks.reduce((a, w) => a + w.total, 0)), superTotal: round2(weeks.reduce((a, w) => a + w.superTotal, 0)), moneyBack: round2(weeks.reduce((a, w) => a + w.moneyBack, 0)), people: weeks.length, signed: weeks.filter((w) => w.signState === "accepted").length, needToSign: weeks.filter((w) => w.signState !== "not-needed").length };
     run = run ? this.store.update("payRuns", run.id, { totals, builtAt: this.now() }, user.id) : this.store.insert("payRuns", { payDay, state: "draft", totals, builtAt: this.now() }, user.id);
     return { run, weeks, totals, groups: groupTotals(weeks), problems: weeks.flatMap((w) => [...w.heldLines.map((l) => ({ person: w.name, personId: w.personId, kind: "challenged", ref: l.ref })), ...(w.problems || []).map((p) => ({ person: w.name, personId: w.personId, ...p })), ...(w.stillClockedIn ? [{ person: w.name, personId: w.personId, kind: "still-clocked-in", text: "Still clocked in" }] : [])]) };
@@ -300,9 +305,9 @@ export class Payroll {
   /** Read the run: an approved / paid run shows its LOCKED figures; a draft (or none yet) is built fresh. */
   viewRun(user, payDay = this.runPayDay()) {
     this.mustBeOffice(user);
-    const run = this.store.find("payRuns", (r) => r.payDay === payDay)[0];
+    const run = this.mainRun(payDay);
     if (!run || run.state === "draft") return this.buildRun(user, payDay);
-    const weeks = this.staff().map((p) => this.myWeek(p.id, payDay));
+    const weeks = this.runStaff(payDay).map((p) => this.myWeek(p.id, payDay));
     return { run, weeks, totals: { ...run.totals, signed: weeks.filter((w) => w.signState === "accepted").length }, groups: groupTotals(weeks), problems: [] };
   }
   approveRun(user, payDay, { reason = "" } = {}) {
@@ -314,12 +319,32 @@ export class Payroll {
     for (const w of built.weeks) this.message(w.personId, "payslip", `Your pay for ${payDay} is approved: ${w.total.toFixed(2)} before tax`);
     return { run, lines: this.store.find("payLines", (l) => l.runId === run.id) };
   }
+  /** A leaver's final pay: when it is due and their week as it stands (Kat and Louise, 14 Dec). */
+  finalPay(user, personId) {
+    this.mustBeOffice(user); const p = this.person(personId); if (!p.leftOn) throw err(409, "Set their leaving day first");
+    const plan = finalPayPlan(p, this.s); return { plan, run: this.finalRunOf(personId, plan.payDay) ?? null, week: this.myWeek(personId, plan.payDay) };
+  }
+  /**
+   * Approve a leaver's final pay as its own run (Louise, 14 Dec): for when the Thursday pay day is too late (Electrical Award 17.6).
+   * It locks that one person's week like any run, so the Thursday run then leaves them out. No sign-off is needed (Kat, 10 Dec).
+   */
+  approveFinalPay(user, personId) {
+    this.mustBeOffice(user); const p = this.person(personId); if (!p.leftOn) throw err(409, "Set their leaving day first");
+    const plan = finalPayPlan(p, this.s), main = this.mainRun(plan.payDay);
+    if (main && main.state !== "draft") throw err(409, `The ${plan.payDay} run is already approved — the final pay went out in it`);
+    if (this.finalRunOf(personId, plan.payDay)) throw err(409, "This final pay is already approved — it never changes");
+    const w = this.myWeek(personId, plan.payDay);
+    const run = this.store.insert("payRuns", { payDay: plan.payDay, kind: "final", personId, payBy: plan.wagesBy, state: "approved", approvedAt: this.now(), approvedBy: user.id, totals: { total: w.total, superTotal: w.superTotal, moneyBack: w.moneyBack, people: 1 }, snapshot: [{ personId, total: w.total, hours: w.wages.hours, tax: w.tax, superTotal: w.superTotal }] }, user.id);
+    for (const l of lockLines(run, [w])) this.store.insert("payLines", l, user.id);
+    this.message(personId, "payslip", `Your final pay is approved: ${w.total.toFixed(2)} before tax, paid by ${plan.wagesBy}`);
+    return { run, plan, week: w, lines: this.store.find("payLines", (l) => l.runId === run.id) };
+  }
   /**
    * "Mark entered in Xero": the run is paid. tax = { personId: Xero's tax figure } read from Xero's payslips (the app never
    * works tax out itself). Each person is then emailed Ampy's detailed payslip: every line, every bonus, and Xero's tax.
    */
-  markXero(user, payDay, { tax = {} } = {}) {
-    this.mustBeOffice(user); const run = this.store.find("payRuns", (r) => r.payDay === payDay && r.state === "approved")[0]; if (!run) throw err(409, "Approve the run first");
+  markXero(user, payDay, { tax = {}, personId = null } = {}) {
+    this.mustBeOffice(user); const run = personId ? this.store.find("payRuns", (r) => r.kind === "final" && r.personId === personId && r.state === "approved")[0] : this.store.find("payRuns", (r) => r.payDay === payDay && r.state === "approved" && !r.personId)[0]; if (!run) throw err(409, "Approve the run first");
     const xeroTax = Object.fromEntries(Object.entries(tax).filter(([, v]) => Number(v) >= 0).map(([k, v]) => [k, round2(Number(v))]));
     const row = this.store.update("payRuns", run.id, { state: "paid", xeroEnteredAt: this.now(), xeroEnteredBy: user.id, xeroTax }, user.id);
     for (const pid of new Set(this.store.find("payLines", (l) => l.runId === run.id).map((l) => l.personId))) {
@@ -334,10 +359,10 @@ export class Payroll {
     const label = (l) => ({ wages: `Wages (${l.snapshot?.hours ?? ""} h)`, allowance: `Allowance — ${l.snapshot?.name}`, meal: `Overtime meal ${l.snapshot?.day ?? ""}`, reimbursement: `Money back — ${l.snapshot?.note ?? ""} (Xero bill)`, "extra-pay": `Extra Pay — ${l.snapshot?.note ?? ""}` })[l.kind] ?? (l.snapshot?.label || `${l.kind}${l.snapshot?.jobNumber ? " " + l.snapshot.jobNumber : ""}`);
     const lines = ls.map((l) => ({ label: label(l), kind: l.kind, amount: l.pay, superInside: l.superAmount && l.kind !== "wages" ? l.superAmount : 0 }));
     const gross = round2(ls.filter((l) => l.kind !== "reimbursement").reduce((a, l) => a + l.pay, 0)), tax = run.xeroTax?.[personId] ?? null;
-    const text = [`Payslip for ${p.name} — paid ${run.payDay}`, ...lines.map((l) => `${l.label}: $${l.amount.toFixed(2)}${l.superInside ? ` (+ $${l.superInside.toFixed(2)} super inside the bonus)` : ""}`), `Gross: $${gross.toFixed(2)}`, tax == null ? "Tax: waiting for Xero's figure" : `Tax (from Xero): $${tax.toFixed(2)}`, tax == null ? "" : `Net: $${round2(gross - tax).toFixed(2)}`].filter(Boolean).join("\n");
+    const text = [`Payslip for ${p.name} — ${run.kind === "final" ? `final pay, paid by ${run.payBy}` : `paid ${run.payDay}`}`, ...lines.map((l) => `${l.label}: $${l.amount.toFixed(2)}${l.superInside ? ` (+ $${l.superInside.toFixed(2)} super inside the bonus)` : ""}`), `Gross: $${gross.toFixed(2)}`, tax == null ? "Tax: waiting for Xero's figure" : `Tax (from Xero): $${tax.toFixed(2)}`, tax == null ? "" : `Net: $${round2(gross - tax).toFixed(2)}`].filter(Boolean).join("\n");
     return { name: p.name, payDay: run.payDay, lines, gross, tax, net: tax == null ? null : round2(gross - tax), text };
   }
-  xero(user, payDay) { this.mustBeOffice(user); const run = this.store.find("payRuns", (r) => r.payDay === payDay)[0]; const weeks = this.staff().map((p) => this.myWeek(p.id, payDay)); const rows = xeroRows(weeks); return { state: run?.state ?? "not built", rows, csv: xeroCsv(rows), note: "Bonuses already include super — never add super on top of them." }; }
+  xero(user, payDay, personId = null) { this.mustBeOffice(user); const fr = personId ? this.store.find("payRuns", (r) => r.kind === "final" && r.personId === personId)[0] : null; const run = personId ? fr : this.mainRun(payDay); const weeks = personId ? [this.myWeek(personId, fr?.payDay ?? finalPayPlan(this.person(personId), this.s).payDay)] : this.runStaff(payDay).map((p) => this.myWeek(p.id, payDay)); const rows = xeroRows(weeks); return { state: run?.state ?? "not built", rows, csv: xeroCsv(rows), note: "Bonuses already include super — never add super on top of them." }; }
   changed(user) { this.mustBeOffice(user); return changedAfterPayment(this.store.all("payLines"), this.book()); }
   payslips(user, personId) {
     this.mustBeSelfOrOffice(user, personId); const fy = `${dayOf(this.now()) < `${dayOf(this.now()).slice(0, 4)}-${this.s.financialYearStart}` ? Number(dayOf(this.now()).slice(0, 4)) - 1 : dayOf(this.now()).slice(0, 4)}-${this.s.financialYearStart}`;

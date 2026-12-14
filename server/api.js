@@ -21,6 +21,7 @@
 //   POST /api/reminders {kind: "open" | "reminder"} (office)   POST /api/settings/targets {targets: { Electrical: 65, … }} (office)
 //   POST /api/settings/reminders {opensTime, closesTime, remindersAt: ["18:00", …], texts: {open, reminder}} (office — Cody #17)
 //   POST /api/people/:person/award {award: "electrical" | "clerks" | "plumbing"} (office, Kat #26)
+//   GET  /api/final-pay/:person   POST /api/final-pay/:person/approve   POST /api/final-pay/:person/xero-entered {tax}  (a leaver's own final pay run)
 //   GET  /api/pay-run[?payDay=&group=office|tech]   POST /api/pay-run/xero-entered {payDay, tax: { personId: Xero's tax }}
 //   POST /api/reset                       (office; wipes the throwaway JSON data and seeds the made-up company again)
 //   POST /api/test-run                    (runs the scenarios against this server's own rules → { passed, failed, results })
@@ -89,10 +90,13 @@ export function makeHandler(payroll, { prototypeDir = null, runScenarios = null,
       if (r === "jobs" && b === "open-recall") return json(res, 200, P.openRecall(needUser(), a, B));
       if (r === "jobs" && b === "release-recall") return json(res, 200, P.releaseRecall(needUser(), a, B));
       if (r === "pay-run" && !a) { P.mustBeOffice(needUser()); const v = P.viewRun(user, q.payDay); return json(res, 200, q.group ? { ...v, weeks: v.weeks.filter((w) => w.group === q.group), problems: v.problems.filter((x) => v.weeks.find((w) => w.personId === x.personId)?.group === q.group) } : v); }
+      if (r === "final-pay" && a && b === "approve") return json(res, 200, P.approveFinalPay(needUser(), a));
+      if (r === "final-pay" && a && b === "xero-entered") return json(res, 200, P.markXero(needUser(), null, { ...B, personId: a }));
+      if (r === "final-pay" && a) return json(res, 200, P.finalPay(needUser(), a));
       if (r === "pay-run" && a === "build") return json(res, 200, P.buildRun(needUser(), B.payDay));
       if (r === "pay-run" && a === "approve") return json(res, 200, P.approveRun(needUser(), B.payDay ?? P.runPayDay(), B));
       if (r === "pay-run" && a === "xero-entered") return json(res, 200, P.markXero(needUser(), B.payDay ?? P.runPayDay(), B));
-      if (r === "xero") return json(res, 200, P.xero(needUser(), q.payDay ?? P.runPayDay()));
+      if (r === "xero") return json(res, 200, P.xero(needUser(), q.payDay ?? P.runPayDay(), q.person ?? null));
       if (r === "xero.csv") { const x = P.xero(needUser(), q.payDay ?? P.runPayDay()); res.writeHead(200, { "content-type": "text/csv; charset=utf-8" }); return res.end(x.csv); }
       if (r === "changed-after-payment") return json(res, 200, P.changed(needUser()));
       if (r === "payslips") return json(res, 200, P.payslips(needUser(), a));

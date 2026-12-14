@@ -91,14 +91,28 @@ export function bonusBook({ jobs, people, reviews, memberships, bookings, receip
   return { due, held, missed, results };
 }
 
+/**
+ * When a leaver's final pay must go out (Kat, 14 Dec; Louise, 14 Dec: a separate final pay run when Thursday is too late).
+ * Electrical Award 17.6: wages by the end of the next business day after leaving; other Award / NES amounts (annual leave paid
+ * out) within 7 days. Clerks Award 17.5: everything within 7 days, which the Thursday after the pay week always meets.
+ * → { payDay (the normal Thursday), wagesBy, otherBy, ownRun: true when Thursday is too late for the wages }
+ */
+export function finalPayPlan(person, s) {
+  if (!person?.leftOn) return null;
+  const payDay = finalPayDay(person), otherBy = addDays(person.leftOn, 7);
+  const wagesBy = awardOf(person) === "electrical" ? nextBusinessDay(person.leftOn, s) : otherBy;
+  return { payDay, wagesBy, otherBy, ownRun: wagesBy < payDay };
+}
+
 /** The bonus part of a leaver's final-pay note, and the Award deadline (Kat, 14 Dec). */
 function asDueNote(person, bonusLines, book, award, week, s) {
   const fp = finalPayDay(person);
   const inPay = bonusLines.length;
   const waiting = book.due.filter((l) => l.personId === person.id && l.payDay && l.payDay > fp).length + book.held.filter((h) => h.leaver && h.personId === person.id).length;
+  const plan = finalPayPlan(person, s);
   const deadline = award === "electrical"
-    ? (() => { const d = nextBusinessDay(person.leftOn, s); return `. Electrical Award clause 17.6: wages owed by the end of ${d}, other amounts within 7 days${d < week.payDay ? `, so pay the final pay in its own run before Thursday ${week.payDay}` : ""}`; })()
-    : `. Pay the final pay within 7 days of leaving (by ${addDays(person.leftOn, 7)})`;
+    ? `. Electrical Award clause 17.6: wages owed by the end of ${plan.wagesBy}, other amounts within 7 days${plan.ownRun ? `, so pay the final pay in its own final pay run by ${plan.wagesBy}, not on Thursday ${week.payDay}` : ""}`
+    : `. Pay the final pay within 7 days of leaving (by ${plan.otherBy})`;
   return `. Bonuses: ${inPay ? `${inPay} finalised and due, in this pay` : "none finalised and due"}${waiting ? `; ${waiting} still waiting stay open and are paid in the normal weekly pay run once they clear` : ""}. Never cancelled; paid without waiting for sign-off (Kat, 14 Dec)${deadline}`;
 }
 
@@ -173,6 +187,7 @@ export function personWeek({ person: person0, week, timesheets, fixes, leave, ce
       ? `${l.day}: no sick leave left — ${l.hours} h paid from annual leave with loading (Cody #21). ${person.name ?? "They"} ticked the consent on ${l.consent.at.slice(0, 10)} at ${l.consent.at.slice(11, 16)} (leave request ${l.requestId}) (Kat, 10 Dec)`
       : `${l.day}: no sick leave left — ${l.hours} h paid from annual leave (Cody #21). No consent on the request: Kat to check` })),
     ...(payout ? [{ kind: "leaver-final-pay", text: `Leaving ${person.leftOn}: final pay = this week's hours${payout.hours > 0 ? ` + ${payout.hours} h annual leave paid out ($${payout.amount.toFixed(2)} with loading)` : ""}. Check the annual leave balance against Xero's${s.leaversEarn === "as-due" ? asDueNote(person, bonusLines, book, award, week, s) : s.leaversEarn === "final-pay" ? finalPayNote(person, bonusLines, book) : s.leaversEarn === "4-weeks" ? `. Bonuses are paid as they come due until ${lastLeaverPayDay(person, s)} (Cody #7)${s.leaverRuleCheckedByKat ? "" : " — Kat to check with an adviser or Fair Work that earned bonuses can wait"}` : ""}` }] : []),
+    ...(finalWeek && finalPayPlan(person, s)?.ownRun ? [{ kind: "final-pay-own-run", payBy: finalPayPlan(person, s).wagesBy, text: `Final pay must go out by the end of ${finalPayPlan(person, s).wagesBy} (Electrical Award 17.6) — approve it as its own final pay run, before Thursday ${week.payDay}` }] : []),
     ...(payout?.noOpening ? [{ kind: "leaver-payout-unknown", text: "No opening leave balance in the app — enter the annual leave payout from Xero's balance by hand" }] : []),
     ...(payout?.negative ? [{ kind: "leaver-negative-leave", text: `Leaving with ${payout.hours} h of annual leave (negative balance) — Kat to sort out; a deduction needs the person's written agreement` }] : []),
     ...fixes.filter((f) => f.workedThroughLunch && days.includes(f.day)).map((f) => ({ kind: "worked-through-lunch", day: f.day, text: `Worked through lunch on ${f.day} — no lunch taken off. The Award meal-break penalty (${award === "clerks" ? "Clerks 200%" : "Electrical 150%"} until a break) isn't worked out by the app yet: Kat to add it` })),
